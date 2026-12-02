@@ -1,18 +1,25 @@
-export default function Icon({ name }) {
-  const path = {
-    pencil: "M4 16.2V20h3.8L18.3 9.5l-3.8-3.8L4 16.2Z M13.1 7.1l3.8 3.8",
-    trash: "M4 7h16 M9 7V4.8h6V7 M6.5 7l1 13h9l1-13 M10 10.5v6 M14 10.5v6",
-    back: "M15 5l-7 7 7 7",
-    share: "M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.59 13.51L15.42 17.49 M15.41 6.51L8.59 10.49",
-    tag: "M4 4h7l9 9-7 7-9-9V4Z M8 8h.01",
-    plus: "M12 5v14 M5 12h14",
-    x: "M6 6l12 12 M18 6L6 18",
-    eye: "M2 12c2.5-4.5 6.5-7 10-7s7.5 2.5 10 7c-2.5 4.5-6.5 7-10 7s-7.5-2.5-10-7Z M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
-    eyeOff: "M2 12c2.5-4.5 6.5-7 10-7s7.5 2.5 10 7c-2.5 4.5-6.5 7-10 7s-7.5-2.5-10-7Z M4 4l16 16",
-  }[name];
+const PATHS = {
+  back: "M15 5l-7 7 7 7",
+  more: "M4.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0 M16.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0",
+  share: "M12 3v12 M7.5 7.5L12 3l4.5 4.5 M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  pencil: "M4 16.2V20h3.8L18.3 9.5l-3.8-3.8L4 16.2Z M13.1 7.1l3.8 3.8",
+  trash: "M4 7h16 M9 7V4.8h6V7 M6.5 7l1 13h9l1-13",
+  plus: "M12 5v14 M5 12h14",
+  tag: "M4 4h7l9 9-7 7-9-9V4Z M8 8h.01",
+  eyeOff: "M2 12c2.5-4.5 6.5-7 10-7s7.5 2.5 10 7c-2.5 4.5-6.5 7-10 7s-7.5-2.5-10-7Z M4 4l16 16",
+  flag: "M5 21V4 M5 4h11l-2 4 2 4H5",
+  leave: "M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3 M16 17l5-5-5-5 M21 12H9",
+  grip: "M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01",
+  basket: "M4 9h16l-1.6 10.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8Z M8.5 9c0-3 1.5-5 3.5-5s3.5 2 3.5 5",
+  x: "M6 6l12 12 M18 6L6 18",
+};
+
+export default function Icon({ name, size = 20, strokeWidth = 1.8 }) {
+  const path = PATHS[name];
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {path.split(" M").map((segment, i) => <path key={i} d={(i ? "M" : "") + segment} />)}
     </svg>
   );

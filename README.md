@@ -8,15 +8,22 @@ React and Vite on one side, Supabase on the other. No server to maintain.
 
 ## What it does
 
-- Create a list and share it through a link containing the slug generated in the app.
-- Add, edit and delete items, each with a quantity and an aisle.
-- Group items by aisle; add, rename, recolour and delete aisles.
-- Check an item off: it stays on screen, struck through and dimmed, showing who picked it up.
+- Create a list in one tap (it is named after the day; rename it whenever) and share
+  it through a link containing the slug generated in the app.
+- Add, edit and delete items, each with a quantity and an aisle. Tapping a row checks
+  the item off; the pencil opens the editor.
+- Group items by aisle; add, rename, recolour, reorder (drag the handle) and delete
+  aisles.
+- Check an item off: it stays on screen, struck through and moved to the bottom of its
+  aisle, showing who picked it up. Picked-up items can be hidden on each device.
 - When the last item is checked, the person who just checked it is asked whether the
-  list is done. Decline and nothing changes, so editing continues. Confirm and the
-  list is locked, then its slug and all of its data are destroyed 7 days later.
+  list is done. Decline and nothing changes, so editing continues. A list can also be
+  finished by hand from its menu. Once finished the list is locked, then its slug and
+  all of its data are destroyed 7 days later.
 - No notion of an owner. Anyone who has joined a list has exactly the same rights,
-  including finishing it or deleting it.
+  including finishing it, leaving it or deleting it.
+- The home screen shows each list's progress, cached on the device and refreshed on
+  start-up.
 - Both devices stay in sync in real time, with no reloading.
 
 ## Language
