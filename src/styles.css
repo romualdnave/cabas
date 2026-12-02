@@ -616,9 +616,10 @@ body {
   flex: none;
 }
 
-.cabas-release {
+/* Two classes: `.cabas-card` comes later in this file and sets the margin. */
+.cabas-card.cabas-release {
   padding: 16px 16px 8px;
-  margin-bottom: 14px;
+  margin: 0 12px 18px;
 }
 
 .cabas-release .hd {
