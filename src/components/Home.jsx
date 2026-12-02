@@ -53,7 +53,29 @@ function describe(entry) {
   return t.left(entry.left, entry.total);
 }
 
-export default function Home({ me, recent, hasAccount, unreadNotes, onOpen, onCreate, onProfile, onSignUp }) {
+/** Result of attaching guest lists to the account, shown once. */
+function ClaimNotice({ result, busy, onClose, onRetry }) {
+  const t = translations.attach;
+  const n = result.names.length;
+  return (
+    <div className={"cabas-ack " + (result.ok ? "is-ok" : "is-warn")} role={result.ok ? "status" : "alert"}>
+      <span className="mark" aria-hidden="true">{result.ok ? <Icon name="check" size={14} strokeWidth={2.8} /> : "!"}</span>
+      <div className="tx">
+        <h2>{result.ok ? t.okTitle(n) : t.failTitle(n)}</h2>
+        <p>{result.names.join(", ")}. {result.ok ? t.okBody(n) : t.failBody(n)}</p>
+        {!result.ok && (
+          <button className="cabas-ack-retry" onClick={onRetry} disabled={busy}>{busy ? "…" : t.retry}</button>
+        )}
+      </div>
+      <button className="cabas-ack-close" onClick={onClose} aria-label={translations.close}>
+        <Icon name="x" size={18} />
+      </button>
+    </div>
+  );
+}
+
+export default function Home({ me, recent, hasAccount, unreadNotes, onOpen, onCreate, onProfile, onSignUp,
+  claimResult, claimBusy, onCloseClaim, onRetryClaim }) {
   const t = translations.home;
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -81,6 +103,9 @@ export default function Home({ me, recent, hasAccount, unreadNotes, onOpen, onCr
 
       <h1 className="cabas-home-title">{t.title}</h1>
       <p className="cabas-home-sub">{t.greeting(me.name)}</p>
+      {claimResult && (
+        <ClaimNotice result={claimResult} busy={claimBusy} onClose={onCloseClaim} onRetry={onRetryClaim} />
+      )}
 
       {recent.length > 0 ? (
         <ul className="cabas-card cabas-lists">

@@ -110,6 +110,9 @@ export default function App() {
   const [forgotEmail, setForgotEmail] = useState("");
   const [claim, setClaim] = useState(null);
   const [claimBusy, setClaimBusy] = useState(false);
+  // Outcome of attaching guest lists, shown once on the home screen.
+  const [claimResult, setClaimResult] = useState(null); // { ok, names }
+  const claimShown = useRef(false);
   const [notice, setNotice] = useState("");
   const [guestSeen, setGuestSeen] = useState(null); // last patch notes read, guests
   const accountRef = useRef(null);
@@ -149,6 +152,20 @@ export default function App() {
       window.removeEventListener("hashchange", follow);
     };
   }, []);
+
+  /* attach outcome card ------------------------------------------------- */
+  const reportClaim = (ok, names) => {
+    claimShown.current = false;
+    setClaimResult({ ok, names });
+  };
+
+  // The card is shown once: it goes away when the person leaves the home
+  // screen after having seen it (or closes it).
+  useEffect(() => {
+    if (!claimResult) { return; }
+    if (route.name === "home") { claimShown.current = true; }
+    else if (claimShown.current) { setClaimResult(null); }
+  }, [route.name, claimResult]);
 
   /* list index ---------------------------------------------------------- */
   const setGuestLists = useCallback((update) => {
@@ -212,6 +229,7 @@ export default function App() {
   const handleSignedOut = useCallback(async (unexpected) => {
     setAccount(null);
     setClaim(null);
+    setClaimResult(null);
     prefs.remove("accountCache");
     const stash = await prefs.get("guestStash");
     if (stash && stash.me) {
@@ -250,11 +268,14 @@ export default function App() {
     setOffered(true);
 
     if (guestMe && guestLists.length && autoClaim) {
+      const names = guestLists.map((e) => e.name);
       try {
         await accountApi.claim(guestLists.map((e) => e.slug), guestMe.id, acc.name || guestMe.name);
         clearGuestData();
+        reportClaim(true, names);
       } catch {
         await stashGuest(guestMe, guestLists); // nothing is lost: back at sign-out
+        reportClaim(false, names);
       }
     } else if (guestMe && guestLists.length) {
       const items = (await Promise.all(guestLists.map(async (entry) => {
@@ -290,15 +311,38 @@ export default function App() {
 
   const attach = async () => {
     setClaimBusy(true);
+    const names = claim.items.map((item) => item.name);
     try {
       await accountApi.claim(claim.guestLists.map((e) => e.slug), claim.guestMe.id, account.name || claim.guestMe.name);
       clearGuestData();
+      reportClaim(true, names);
     } catch {
       await stashGuest(claim.guestMe, claim.guestLists);
+      reportClaim(false, names);
     }
     setClaim(null);
     setClaimBusy(false);
     loadAccountLists();
+  };
+
+  /** "Retry" on the failure card: attach what was set aside. */
+  const retryClaim = async () => {
+    const stash = await prefs.get("guestStash");
+    if (!stash || !stash.me || !(stash.mylists || []).length || !accountRef.current) {
+      setClaimResult(null);
+      return;
+    }
+    setClaimBusy(true);
+    try {
+      await accountApi.claim(stash.mylists.map((e) => e.slug), stash.me.id, accountRef.current.name || stash.me.name);
+      prefs.remove("guestStash");
+      setClaimResult({ ok: true, names: stash.mylists.map((e) => e.name) });
+      loadAccountLists();
+    } catch {
+      setClaimResult({ ok: false, names: stash.mylists.map((e) => e.name), retried: Date.now() });
+    } finally {
+      setClaimBusy(false);
+    }
   };
 
   const skip = async () => {
@@ -556,7 +600,9 @@ export default function App() {
         screen = (
           <Home me={me} recent={recent} hasAccount={!!account} unreadNotes={unreadNotes}
             onOpen={(slug) => navigate(`l/${slug}`)} onCreate={createList}
-            onProfile={() => navigate("profile")} onSignUp={toSignUp} />
+            onProfile={() => navigate("profile")} onSignUp={toSignUp}
+            claimResult={claimResult} claimBusy={claimBusy}
+            onCloseClaim={() => setClaimResult(null)} onRetryClaim={retryClaim} />
         );
       }
   }

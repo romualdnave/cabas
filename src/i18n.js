@@ -292,6 +292,14 @@ const en = {
     unread: "unread",
   },
 
+  attach: {
+    okTitle: (n) => (n === 1 ? "1 list attached to your account" : `${n} lists attached to your account`),
+    okBody: (n) => (n === 1 ? "It now follows you on all your devices." : "They now follow you on all your devices."),
+    failTitle: (n) => (n === 1 ? "Your list could not be attached" : "Your lists could not be attached"),
+    failBody: (n) => (n === 1 ? "It is kept on this phone: nothing is lost." : "They are kept on this phone: nothing is lost."),
+    retry: "Try again",
+  },
+
   errors: {
     unreachableTitle: "Database unreachable.",
     unreachableBody:
@@ -595,6 +603,14 @@ const fr = {
     newTag: "Nouveau",
     row: "Nouveautés",
     unread: "non lu",
+  },
+
+  attach: {
+    okTitle: (n) => (n === 1 ? "1 liste rattachée à votre compte" : `${n} listes rattachées à votre compte`),
+    okBody: (n) => (n === 1 ? "Elle vous suit maintenant sur tous vos appareils." : "Elles vous suivent maintenant sur tous vos appareils."),
+    failTitle: (n) => (n === 1 ? "Votre liste n'a pas pu être rattachée" : "Vos listes n'ont pas pu être rattachées"),
+    failBody: (n) => (n === 1 ? "Elle est gardée sur ce téléphone : rien n'est perdu." : "Elles sont gardées sur ce téléphone : rien n'est perdu."),
+    retry: "Réessayer",
   },
 
   errors: {
