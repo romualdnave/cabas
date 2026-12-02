@@ -66,7 +66,8 @@ body {
   margin: 0;
 }
 
-.cabas p {
+/* Zero specificity, so a component's own margin always wins. */
+:where(.cabas) p {
   margin: 0;
 }
 
@@ -349,18 +350,138 @@ body {
   background: #7A4B8C;
 }
 
-/* --- onboarding ---------------------------------------------------- */
-.cabas-onboard {
+/* --- full-page screens (welcome, sign-in, sign-up…) ---------------- */
+.cabas-screen {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   padding-bottom: 0;
 }
 
-.cabas-onboard h1 {
+.cabas-welcome-title {
   font-size: 38px;
   line-height: 1.02;
   padding: 40px 20px 0;
+}
+
+.cabas-screen-title {
+  font-size: 32px;
+  line-height: 1.08;
+  padding: 8px 20px 0;
+}
+
+.cabas-screen-blurb {
+  color: var(--muted);
+  font-size: 15px;
+  padding: 10px 20px 0;
+}
+
+.cabas-screen.is-centered .cabas-screen-title,
+.cabas-screen.is-centered .cabas-screen-blurb {
+  text-align: center;
+}
+
+.cabas-screen.is-centered .cabas-screen-blurb {
+  padding-left: 30px;
+  padding-right: 30px;
+}
+
+.cabas-hero-icon {
+  display: block;
+  text-align: center;
+  color: var(--pen);
+  margin: 24px 0 14px;
+}
+
+.cabas-screen-body {
+  padding: 22px 20px 0;
+}
+
+.cabas-screen-actions {
+  margin-top: auto;
+  padding: 28px 20px calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 4px;
+}
+
+.cabas-toast {
+  margin: 12px 20px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FBF0EE;
+  border: 1px solid #E7C6C1;
+  color: #6A2A20;
+  font-size: 14px;
+}
+
+.cabas-note {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.cabas-row-links {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 4px 0;
+}
+
+.cabas-pwd {
+  position: relative;
+}
+
+.cabas-pwd .cabas-input {
+  padding-right: 52px;
+}
+
+.cabas .cabas-pwd button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.cabas-code-input {
+  font-family: var(--mono);
+  font-size: 26px;
+  letter-spacing: .45em;
+  text-align: center;
+  padding-left: calc(16px + .45em);
+}
+
+.cabas-mini-lists {
+  list-style: none;
+  margin: 22px 20px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cabas-mini-lists li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.cabas-mini-lists li svg {
+  color: var(--pen);
+}
+
+.cabas-mini-lists li.more {
+  color: var(--muted);
+  justify-content: center;
 }
 
 .cabas-steps {
@@ -388,9 +509,151 @@ body {
   flex: none;
 }
 
-.cabas-onboard-form {
-  margin-top: auto;
-  padding: 28px 20px calc(24px + env(safe-area-inset-bottom));
+/* --- profile -------------------------------------------------------- */
+.cabas-bigav {
+  width: 72px;
+  height: 72px;
+  border-radius: 99px;
+  background: var(--pen);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 30px;
+  margin: 6px auto 10px;
+}
+
+.cabas-bigav.is-guest {
+  background: #D4711F;
+}
+
+.cabas .cabas-profile-name {
+  font-size: 28px;
+  text-align: center;
+  padding: 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.cabas-profile-sub {
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+  padding: 6px 30px 18px;
+}
+
+.cabas-profile-done {
+  margin: -6px 20px 14px;
+  text-align: center;
+  color: var(--pen);
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.cabas-rows {
+  list-style: none;
+  padding: 0;
+}
+
+.cabas-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 8px 16px;
+}
+
+.cabas-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.cabas-rows .t {
+  flex: 1;
+  min-width: 0;
+}
+
+.cabas-rows .k {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cabas-rows .v {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.cabas-rows .p {
+  display: block;
+  font-size: 13px;
+  color: #8A5A00;
+  margin-top: 2px;
+}
+
+/* --- home: account line ---------------------------------------------- */
+.cabas-hint-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 20px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.cabas-hint-line svg {
+  color: var(--pen);
+  flex: none;
+}
+
+.cabas-hint-line .cabas-link {
+  padding: 0;
+  font-size: 14.5px;
+}
+
+/* --- claim dialog ---------------------------------------------------- */
+.cabas-claim-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cabas-claim-list li {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.cabas-claim-list .n {
+  display: block;
+  font-weight: 600;
+}
+
+.cabas-claim-list .c {
+  display: block;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cabas-claim-list .w {
+  display: block;
+  font-size: 13px;
+  color: #8A5A00;
+  margin-top: 2px;
+}
+
+.cabas-dialog .cabas-claim-line {
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+
+.cabas-dialog .cabas-claim-line b {
+  color: var(--ink);
 }
 
 /* --- home ---------------------------------------------------------- */

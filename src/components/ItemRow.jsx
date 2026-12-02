@@ -7,11 +7,10 @@ import { translations } from "../i18n";
 /* One item row: the whole row checks it off, the pencil edits it      */
 /* ------------------------------------------------------------------ */
 
-export default function ItemRow({ item, me, locked, onToggle, onEdit }) {
+// "Taken by <name>" is hidden for now: the name is copied at check time and
+// would not follow a rename (see issue #10).
+export default function ItemRow({ item, locked, onToggle, onEdit }) {
   const t = translations.item;
-  const by = item.checked && item.checkedBy
-    ? (item.checkedBy === me.name ? t.takenByYou : t.takenBy(item.checkedBy))
-    : "";
   return (
     <li className={"cabas-item" + (item.checked ? " is-done" : "")}>
       <button className="cabas-item-main" disabled={locked} onClick={onToggle}
@@ -20,7 +19,6 @@ export default function ItemRow({ item, me, locked, onToggle, onEdit }) {
         <span className="cabas-check"><Check /></span>
         <span className="tx">
           <span className="nm">{item.name}</span>
-          {by && <span className="by">{by}</span>}
         </span>
         {item.qty && <span className="q">{item.qty}</span>}
       </button>

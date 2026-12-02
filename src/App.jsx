@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-import Onboarding from "./components/Onboarding";
 import Home from "./components/Home";
 import Misconfigured from "./components/Misconfigured";
 import ListScreen from "./components/ListScreen";
+import Profile from "./components/Profile";
+import ClaimDialog from "./components/ClaimDialog";
+import {
+  Welcome, GuestName, UpdateOffer, SignUp, VerifyCode, SignIn, ForgotPassword,
+} from "./components/AuthScreens";
 
-import { prefs, readList, writeList, missingConfig } from "./storage";
+import { prefs, readList, writeList, missingConfig, auth, account as accountApi, toAccount } from "./storage";
 import { translations } from "./i18n";
 import { uid, summarize } from "./helpers";
 
@@ -24,11 +28,6 @@ const DEFAULT_AISLE_COLORS = [
 // the phone, which is how most people will share a list.
 const FIRST_WORDS = ["apple", "basil", "lemon", "olive", "saffron", "cumin", "cherry", "hazel", "mint", "tomato", "apricot", "rosemary"];
 const SECOND_WORDS = ["butterfly", "comet", "lantern", "cabin", "wave", "cloud", "hummingbird", "syrup", "shelter", "garden", "fanfare", "compass"];
-/** The list a URL points at (`#/l/lemon-cabin-204`), or null for home. */
-const slugFromHash = () => {
-  const route = window.location.hash.match(/^#\/l\/([a-z0-9-]+)/i);
-  return route ? route[1].toLowerCase() : null;
-};
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const makeSlug = () =>
@@ -61,72 +60,82 @@ function newList(author) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Routes                                                              */
+/* ------------------------------------------------------------------ */
+
+// The URL decides which screen shows, so back and forward (including the iOS
+// edge swipe) behave everywhere.
+const ROUTES = {
+  "": "home",
+  profile: "profile",
+  name: "name",
+  "sign-up": "signUp",
+  "sign-in": "signIn",
+  verify: "verify",
+  "forgot-password": "forgot",
+};
+const AUTH_ROUTES = ["name", "signUp", "signIn", "verify", "forgot"];
+
+function parseRoute() {
+  const hash = window.location.hash.replace(/^#\/?/, "");
+  const list = hash.match(/^l\/([a-z0-9-]+)/i);
+  if (list) { return { name: "list", slug: list[1].toLowerCase() }; }
+  return { name: ROUTES[hash] || "home" };
+}
+
+/* ------------------------------------------------------------------ */
 /* Root                                                                */
 /* ------------------------------------------------------------------ */
 
+/*
+ * Two kinds of people use the app:
+ *  - a guest: `me` and the index of their lists live in localStorage, as
+ *    before accounts existed;
+ *  - an account: identity from Supabase Auth, list index from the database.
+ * While an account is signed in, no guest data stays under `me`/`mylists`:
+ * it was either attached to the account or set aside in `guestStash`, to be
+ * put back at sign-out.
+ */
 export default function App() {
-  const [me, setMe] = useState(null);
   const [ready, setReady] = useState(false);
-  const [slug, setSlug] = useState(null);
+  const [route, setRoute] = useState(parseRoute);
+  const [account, setAccount] = useState(null);
+  const [guest, setGuest] = useState(null);
   const [recent, setRecent] = useState([]);
-  const [renaming, setRenaming] = useState(false);
-  const idRef = useRef(null);
+  const [offered, setOffered] = useState(true);
+  const [pending, setPending] = useState(null); // sign-up waiting for its code
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [claim, setClaim] = useState(null);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const accountRef = useRef(null);
+  const signingOut = useRef(false);
+  accountRef.current = account;
 
-  /** Drops one entry from the locally cached list of recently opened lists. */
-  const forget = useCallback((slug) => {
-    setRecent((previous) => {
-      const next = previous.filter((entry) => entry.slug !== slug);
-      prefs.set("mylists", next).catch(() => {});
-      return next;
-    });
+  const me = account ? { id: account.id, name: account.name, account: true } : guest;
+
+  /* navigation -------------------------------------------------------- */
+  const navigate = useCallback((path, { replace = false } = {}) => {
+    const url = path ? `#/${path}` : window.location.pathname + window.location.search;
+    if (replace) {
+      window.history.replaceState(window.history.state, "", url);
+    } else {
+      window.history.pushState({ fromApp: true }, "", url);
+    }
+    setRoute(parseRoute());
   }, []);
 
-  /**
-   * The cached list is a local convenience, so it drifts as soon as a list is
-   * changed or removed elsewhere. Read each entry once at startup: refresh its
-   * summary (progress shown on the home screen) and drop the ones that are
-   * really gone. A network error is not proof of absence, so those stay.
-   */
-  const refreshRecent = useCallback(async (entries) => {
-    const checked = await Promise.all(
-      entries.map(async (entry) => {
-        try {
-          const list = await readList(entry.slug);
-          return list ? summarize(list) : null;
-        } catch {
-          return entry;
-        }
-      })
-    );
-    const alive = checked.filter(Boolean);
-    setRecent(alive);
-    prefs.set("mylists", alive).catch(() => {});
-  }, []);
+  /** Back through an entry the app pushed; otherwise replace with home. */
+  const goBack = useCallback(() => {
+    if (window.history.state && window.history.state.fromApp) {
+      window.history.back();
+    } else {
+      navigate("", { replace: true });
+    }
+  }, [navigate]);
 
-  /* startup: identity, recent lists, and the #/l/slug route ---------- */
   useEffect(() => {
-    (async () => {
-      const savedMe = await prefs.get("me");
-      if (savedMe && savedMe.id) {
-        idRef.current = savedMe.id;
-        setMe(savedMe);
-      }
-      const savedRecent = await prefs.get("mylists");
-      if (Array.isArray(savedRecent) && savedRecent.length) {
-        setRecent(savedRecent);
-        refreshRecent(savedRecent);
-      }
-      setSlug(slugFromHash());
-      setReady(true);
-    })();
-  }, [refreshRecent]);
-
-  /*
-   * The URL decides which screen shows. Back and forward (including the iOS
-   * edge swipe) change the URL without going through the app, so follow it.
-   */
-  useEffect(() => {
-    const follow = () => setSlug(slugFromHash());
+    const follow = () => setRoute(parseRoute());
     window.addEventListener("popstate", follow);
     window.addEventListener("hashchange", follow);
     return () => {
@@ -135,38 +144,223 @@ export default function App() {
     };
   }, []);
 
-  /** Called on every change of the open list, so the home screen stays current. */
-  const remember = useCallback((list) => {
+  /* list index ---------------------------------------------------------- */
+  const setGuestLists = useCallback((update) => {
     setRecent((previous) => {
-      const next = [
-        summarize(list),
-        ...previous.filter((entry) => entry.slug !== list.slug),
-      ].slice(0, 8);
-      prefs.set("mylists", next).catch(() => {});
+      const next = typeof update === "function" ? update(previous) : update;
+      if (!accountRef.current) { prefs.set("mylists", next).catch(() => {}); }
       return next;
     });
   }, []);
 
-  // Entries pushed from home are marked, so "back" can really go back.
-  const openList = useCallback((next) => {
-    window.history.pushState({ cabas: "list", fromHome: true }, "", `#/l/${next}`);
-    setSlug(next);
+  const loadAccountLists = useCallback(async () => {
+    const id = accountRef.current && accountRef.current.id;
+    try {
+      const lists = (await accountApi.lists()).map(summarize);
+      if (!accountRef.current || accountRef.current.id !== id) { return; }
+      setRecent(lists);
+      prefs.set("accountCache", { id, lists }).catch(() => {});
+    } catch {
+      /* offline: keep what is on screen */
+    }
   }, []);
 
   /**
-   * Returning home pops the list off the history when the app pushed it, so
-   * repeated back gestures walk back instead of cycling. A list opened from a
-   * shared link has no home entry behind it: replace it rather than push one.
+   * A guest's index is a local convenience that drifts as lists change or
+   * vanish elsewhere. Refresh each summary once at start-up and drop what is
+   * really gone; a network error is not proof of absence.
    */
-  const backHome = useCallback((removedSlug) => {
-    if (removedSlug) { forget(removedSlug); }
-    setSlug(null);
-    if (window.history.state && window.history.state.fromHome) {
-      window.history.back();
+  const refreshGuestLists = useCallback(async (entries) => {
+    const checked = await Promise.all(entries.map(async (entry) => {
+      try {
+        const list = await readList(entry.slug);
+        return list ? summarize(list) : null;
+      } catch {
+        return entry;
+      }
+    }));
+    if (accountRef.current) { return; }
+    setGuestLists(checked.filter(Boolean));
+  }, [setGuestLists]);
+
+  /** Called on every change of the open list, so the home screen stays current. */
+  const remember = useCallback((list) => {
+    setGuestLists((previous) => [summarize(list), ...previous.filter((e) => e.slug !== list.slug)]);
+  }, [setGuestLists]);
+
+  const forget = useCallback((slug) => {
+    setGuestLists((previous) => previous.filter((e) => e.slug !== slug));
+  }, [setGuestLists]);
+
+  /* guest data around sign-in and sign-out ------------------------------ */
+  const clearGuestData = () => {
+    prefs.remove("me");
+    prefs.remove("mylists");
+  };
+
+  const stashGuest = async (guestMe, guestLists) => {
+    await prefs.set("guestStash", { me: guestMe, mylists: guestLists });
+    clearGuestData();
+  };
+
+  const handleSignedOut = useCallback(async (unexpected) => {
+    setAccount(null);
+    setClaim(null);
+    prefs.remove("accountCache");
+    const stash = await prefs.get("guestStash");
+    if (stash && stash.me) {
+      await prefs.set("me", stash.me);
+      await prefs.set("mylists", stash.mylists || []);
+      prefs.remove("guestStash");
+      setGuest(stash.me);
+      setRecent(stash.mylists || []);
     } else {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      clearGuestData();
+      setGuest(null);
+      setRecent([]);
     }
-  }, [forget]);
+    setNotice(unexpected ? translations.welcome.expired : "");
+    navigate("", { replace: true });
+  }, [navigate]);
+
+  /**
+   * After any successful sign-in. A sign-up attaches the device's guest lists
+   * straight away (the person just made the account on their own phone); a
+   * sign-in asks, since the phone may be someone else's.
+   */
+  const finishAuth = useCallback(async (user, { autoClaim }) => {
+    const acc = toAccount(user);
+    const guestMe = await prefs.get("me");
+    const guestLists = (await prefs.get("mylists")) || [];
+    accountRef.current = acc;
+    setAccount(acc);
+    setGuest(null);
+    // Lists attached without asking show straight away, before the round trip.
+    setRecent(autoClaim ? guestLists : []);
+    setNotice("");
+    setPending(null);
+    prefs.remove("pendingSignUp");
+    prefs.set("accountOffered", true).catch(() => {});
+    setOffered(true);
+
+    if (guestMe && guestLists.length && autoClaim) {
+      try {
+        await accountApi.claim(guestLists.map((e) => e.slug), guestMe.id, acc.name || guestMe.name);
+        clearGuestData();
+      } catch {
+        await stashGuest(guestMe, guestLists); // nothing is lost: back at sign-out
+      }
+    } else if (guestMe && guestLists.length) {
+      const items = (await Promise.all(guestLists.map(async (entry) => {
+        try {
+          const doc = await readList(entry.slug);
+          if (!doc) { return null; }
+          const others = (doc.members || []).filter((m) => m.id !== guestMe.id && m.id !== acc.id);
+          return { slug: entry.slug, name: doc.name, sole: others.length === 0 };
+        } catch {
+          return { slug: entry.slug, name: entry.name, sole: false };
+        }
+      }))).filter(Boolean);
+      if (items.length) {
+        setClaim({ guestMe, guestLists, items });
+      } else {
+        await stashGuest(guestMe, []);
+      }
+    } else if (guestMe) {
+      if (autoClaim) { clearGuestData(); } else { await stashGuest(guestMe, []); }
+    }
+    await loadAccountLists();
+  }, [loadAccountLists]);
+
+  const attach = async () => {
+    setClaimBusy(true);
+    try {
+      await accountApi.claim(claim.guestLists.map((e) => e.slug), claim.guestMe.id, account.name || claim.guestMe.name);
+      clearGuestData();
+    } catch {
+      await stashGuest(claim.guestMe, claim.guestLists);
+    }
+    setClaim(null);
+    setClaimBusy(false);
+    loadAccountLists();
+  };
+
+  const skip = async () => {
+    await stashGuest(claim.guestMe, claim.guestLists);
+    setClaim(null);
+  };
+
+  /* start-up ------------------------------------------------------------ */
+  useEffect(() => {
+    if (missingConfig.length) { return; }
+    (async () => {
+      setOffered(!!(await prefs.get("accountOffered")));
+      setPending(await prefs.get("pendingSignUp"));
+      let session = null;
+      try { session = await auth.session(); } catch { /* treated as signed out */ }
+      const cache = await prefs.get("accountCache");
+      if (session && session.user) {
+        const acc = toAccount(session.user);
+        accountRef.current = acc;
+        setAccount(acc);
+        if (cache && cache.id === acc.id) { setRecent(cache.lists || []); }
+        loadAccountLists();
+      } else if (cache) {
+        // Was signed in, and the session is gone (expired or revoked).
+        await handleSignedOut(true);
+      } else {
+        const savedMe = await prefs.get("me");
+        if (savedMe && savedMe.id) { setGuest(savedMe); }
+        const savedLists = await prefs.get("mylists");
+        if (Array.isArray(savedLists) && savedLists.length) {
+          setRecent(savedLists);
+          refreshGuestLists(savedLists);
+        }
+      }
+      setReady(true);
+    })();
+  }, [loadAccountLists, refreshGuestLists, handleSignedOut]);
+
+  /* auth events: sign-out (asked for or not) and account updates --------- */
+  useEffect(() => {
+    if (missingConfig.length) { return; }
+    return auth.onChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        if (!accountRef.current) { return; }
+        const unexpected = !signingOut.current;
+        signingOut.current = false;
+        // Let the auth client finish before touching anything else.
+        setTimeout(() => handleSignedOut(unexpected), 0);
+        return;
+      }
+      const current = accountRef.current;
+      if (session && session.user && current && session.user.id === current.id) {
+        setAccount(toAccount(session.user));
+      }
+    });
+  }, [handleSignedOut]);
+
+  // Signed in: the auth screens have nothing to do.
+  useEffect(() => {
+    if (ready && account && AUTH_ROUTES.includes(route.name)) { navigate("", { replace: true }); }
+  }, [ready, account, route.name, navigate]);
+
+  /* actions --------------------------------------------------------------- */
+  const markOffered = () => {
+    prefs.set("accountOffered", true).catch(() => {});
+    setOffered(true);
+  };
+
+  const createGuest = (name) => {
+    const person = { id: uid(), name };
+    prefs.set("me", person).catch(() => {});
+    setGuest(person);
+    setNotice("");
+    // Choosing "without an account" on the welcome screen answers the
+    // question: the update offer is for people from before accounts existed.
+    markOffered();
+    goBack();
+  };
 
   const createList = useCallback(async () => {
     let list = newList(me);
@@ -179,17 +373,46 @@ export default function App() {
     }
     await writeList(list);
     remember(list);
-    openList(list.slug);
-  }, [me, remember, openList]);
+    navigate(`l/${list.slug}`);
+  }, [me, remember, navigate]);
 
-  const saveMe = (name) => {
-    if (!idRef.current) { idRef.current = uid(); }
-    const person = { id: idRef.current, name };
-    setMe(person);
-    setRenaming(false);
-    prefs.set("me", person).catch(() => {});
+  const rename = async (name) => {
+    if (account) {
+      const user = await auth.update({ data: { name } });
+      setAccount(toAccount(user));
+      await accountApi.rename(name);
+      loadAccountLists();
+      return;
+    }
+    const person = { ...guest, name };
+    await prefs.set("me", person);
+    setGuest(person);
+    // A guest's name is copied into each list's members: update it there too.
+    await Promise.all(recent.map(async (entry) => {
+      try {
+        const doc = await readList(entry.slug);
+        if (!doc || !doc.members.some((m) => m.id === person.id && m.name !== name)) { return; }
+        await writeList({
+          ...doc,
+          members: doc.members.map((m) => (m.id === person.id ? { ...m, name } : m)),
+          rev: (doc.rev || 0) + 1,
+          updatedAt: Date.now(),
+        });
+      } catch { /* offline: that list keeps the old name */ }
+    }));
   };
 
+  const signOut = async () => {
+    signingOut.current = true;
+    try {
+      await auth.signOut();
+    } catch {
+      signingOut.current = false;
+      handleSignedOut(false);
+    }
+  };
+
+  /* render ---------------------------------------------------------------- */
   if (missingConfig.length) {
     return (
       <div className="cabas">
@@ -197,18 +420,111 @@ export default function App() {
       </div>
     );
   }
+  if (!ready) { return <div className="cabas" />; }
+
+  const toSignUp = () => navigate("sign-up");
+  const toSignIn = () => navigate("sign-in");
+  let screen;
+
+  switch (account ? "app" : route.name) {
+    case "name":
+      screen = <GuestName onBack={goBack} onDone={createGuest} />;
+      break;
+    case "signUp":
+      screen = (
+        <SignUp
+          initial={{ name: (pending && pending.name) || (guest && guest.name) || "", email: (pending && pending.email) || "" }}
+          onBack={goBack}
+          onSignIn={() => navigate("sign-in", { replace: true })}
+          onCodeSent={(email, name) => {
+            const next = { email, name };
+            prefs.set("pendingSignUp", next).catch(() => {});
+            setPending(next);
+            navigate("verify", { replace: true });
+          }}
+          onSignedIn={async (user) => { await finishAuth(user, { autoClaim: true }); goBack(); }}
+        />
+      );
+      break;
+    case "verify":
+      screen = pending ? (
+        <VerifyCode
+          email={pending.email}
+          onBack={goBack}
+          onChangeEmail={() => navigate("sign-up", { replace: true })}
+          onVerified={async (user) => { await finishAuth(user, { autoClaim: true }); goBack(); }}
+        />
+      ) : (
+        <SignUp initial={{ name: (guest && guest.name) || "", email: "" }} onBack={goBack}
+          onSignIn={() => navigate("sign-in", { replace: true })}
+          onCodeSent={(email, name) => {
+            const next = { email, name };
+            prefs.set("pendingSignUp", next).catch(() => {});
+            setPending(next);
+          }}
+          onSignedIn={async (user) => { await finishAuth(user, { autoClaim: true }); goBack(); }} />
+      );
+      break;
+    case "signIn":
+      screen = (
+        <SignIn
+          onBack={goBack}
+          onSignUp={() => navigate("sign-up", { replace: true })}
+          onForgot={(email) => { setForgotEmail(email); navigate("forgot-password"); }}
+          onNeedsCode={(email) => {
+            const next = { email, name: "" };
+            prefs.set("pendingSignUp", next).catch(() => {});
+            setPending(next);
+            navigate("verify", { replace: true });
+          }}
+          onSignedIn={async (user) => { await finishAuth(user, { autoClaim: false }); goBack(); }}
+        />
+      );
+      break;
+    case "forgot":
+      screen = (
+        <ForgotPassword
+          initialEmail={forgotEmail}
+          onBack={goBack}
+          onSignedIn={async (user) => { await finishAuth(user, { autoClaim: false }); navigate("", { replace: true }); }}
+        />
+      );
+      break;
+    default:
+      if (!me) {
+        screen = <Welcome notice={notice} onSignUp={toSignUp} onSignIn={toSignIn} onGuest={() => navigate("name")} />;
+      } else if (route.name === "list") {
+        screen = (
+          <ListScreen key={route.slug} slug={route.slug} me={me}
+            onBack={(removedSlug) => { if (removedSlug) { forget(removedSlug); } goBack(); }}
+            onTouch={remember} onGone={forget} />
+        );
+      } else if (route.name === "profile") {
+        screen = (
+          <Profile me={me} account={account} onBack={goBack} onRename={rename}
+            onSignUp={toSignUp} onSignIn={toSignIn} onSignOut={signOut}
+            onAccountChange={(user) => user && setAccount(toAccount(user))} />
+        );
+      } else if (!account && !offered && recent.length > 0) {
+        screen = (
+          <UpdateOffer lists={recent}
+            onCreate={() => { markOffered(); toSignUp(); }}
+            onSignIn={() => { markOffered(); toSignIn(); }}
+            onLater={markOffered} />
+        );
+      } else {
+        screen = (
+          <Home me={me} recent={recent} hasAccount={!!account}
+            onOpen={(slug) => navigate(`l/${slug}`)} onCreate={createList}
+            onProfile={() => navigate("profile")} onSignUp={toSignUp} />
+        );
+      }
+  }
 
   return (
     <div className="cabas">
-      {!ready ? null : !me || renaming ? (
-        <Onboarding initialName={renaming ? me.name : ""} onDone={saveMe}
-          onCancel={renaming ? () => setRenaming(false) : null} />
-      ) : slug ? (
-        <ListScreen key={slug} slug={slug} me={me} onBack={backHome} onTouch={remember} onGone={forget} />
-      ) : (
-        <Home me={me} recent={recent} onOpen={openList} onCreate={createList}
-          onChangeName={() => setRenaming(true)} />
-      )}
+      {screen}
+      {claim && <ClaimDialog items={claim.items} busy={claimBusy} onAttach={attach} onSkip={skip} />}
     </div>
   );
 }

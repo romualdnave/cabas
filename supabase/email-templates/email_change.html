@@ -1,0 +1,11 @@
+{{ if eq (printf "%v" .Data.locale) "en" }}
+<h2>Email change</h2>
+<p>Your Cabas account is moving to {{ .NewEmail }}. Type this code in Cabas to confirm:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>A code is sent to both addresses; the change takes effect once both are typed. If you did not ask for this, ignore this email.</p>
+{{ else }}
+<h2>Changement d'email</h2>
+<p>Votre compte Cabas passe à l'adresse {{ .NewEmail }}. Saisissez ce code dans Cabas pour confirmer :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>Un code est envoyé à chacune des deux adresses ; le changement prend effet quand les deux sont saisis. Si vous n'avez rien demandé, ignorez cet email.</p>
+{{ end }}

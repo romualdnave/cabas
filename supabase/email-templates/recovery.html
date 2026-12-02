@@ -1,0 +1,11 @@
+{{ if eq (printf "%v" .Data.locale) "en" }}
+<h2>New password</h2>
+<p>Type this code in Cabas, then choose your new password:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>It is valid for 1 hour. If you did not ask for this, ignore this email: your password does not change.</p>
+{{ else }}
+<h2>Nouveau mot de passe</h2>
+<p>Saisissez ce code dans Cabas, puis choisissez votre nouveau mot de passe :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>Il est valable 1 heure. Si vous n'avez rien demandé, ignorez cet email : votre mot de passe ne change pas.</p>
+{{ end }}
