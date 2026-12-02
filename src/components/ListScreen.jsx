@@ -2,11 +2,14 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 
 import Icon from "./Icon";
 import Modal from "./Modal";
+import Avatars from "./Avatars";
 import ItemRow from "./ItemRow";
+import ItemSheet from "./ItemSheet";
 import AisleSheet from "./AisleSheet";
+import AisleChips from "./AisleChips";
 
 import { prefs, readList, deleteList, watchList, writeList } from "../storage";
-import { translations } from "../i18n";
+import { translations, formatDate, formatNames } from "../i18n";
 import { HUES, HUE_KEYS } from "../consts";
 import { uid } from "../helpers";
 
@@ -17,13 +20,6 @@ const PURGE_DELAY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const REFRESH_MS = 20000;
 
 const daysLeft = (timestamp) => Math.max(0, Math.ceil((timestamp - Date.now()) / 86400000));
-const formatDate = (timestamp) =>
-  new Date(timestamp).toLocaleDateString(translations.dateLocale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
 /* ------------------------------------------------------------------ */
 /* Screen: one list                                                    */
 /* ------------------------------------------------------------------ */
@@ -40,8 +36,13 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
   const [hideChecked, setHideChecked] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [showAisles, setShowAisles] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [adding, setAdding] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [copied, setCopied] = useState("");
@@ -128,10 +129,14 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
       setList(next);
       setNewCategoryId(next.categories[0] ? next.categories[0].id : "");
       setStatus("ok");
-      onTouch(next);
     })();
     return () => { alive = false; };
-  }, [slug, me.id, me.name, onTouch, onGone]);
+  }, [slug, me.id, me.name, onGone]);
+
+  // Keeps the home screen summary (name, progress, members) current.
+  useEffect(() => {
+    if (list) { onTouch(list); }
+  }, [list, onTouch]);
 
   /* realtime ---------------------------------------------------------- */
   useEffect(() => {
@@ -177,10 +182,12 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     });
   };
 
+
   /* actions ----------------------------------------------------------- */
   const locked = !!(list && list.completedAt);
 
-  const addItem = () => {
+  const addItem = (e) => {
+    e.preventDefault();
     const name = newName.trim();
     if (!name || locked) { return; }
     mutate((draft) => {
@@ -216,7 +223,24 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     // Only the person who ticked the last box is asked, and only on the
     // transition. Declining suppresses the prompt until the state breaks.
     if (!allChecked) { declinedRef.current = false; }
-    if (allChecked && !wasAllChecked && !declinedRef.current) { setShowDone(true); }
+    if (allChecked && !wasAllChecked && !declinedRef.current) { setShowDone("auto"); }
+  };
+
+  const saveItem = (id, patch) => {
+    mutate((draft) => {
+      const target = draft.items.find((i) => i.id === id);
+      if (target) { Object.assign(target, patch); }
+      return draft;
+    });
+    setEditingId(null);
+  };
+
+  const deleteItem = (id) => {
+    mutate((draft) => {
+      draft.items = draft.items.filter((i) => i.id !== id);
+      return draft;
+    });
+    setEditingId(null);
   };
 
   const complete = () => {
@@ -229,20 +253,62 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     setShowDone(false);
   };
 
+  const declineDone = () => {
+    if (showDone === "auto") { declinedRef.current = true; }
+    setShowDone(false);
+  };
+
   const reopen = () => mutate((draft) => {
     draft.completedAt = null;
     draft.purgeAt = null;
     return draft;
   });
 
+  const rename = () => {
+    if (titleDraft.trim() && titleDraft.trim() !== list.name) {
+      mutate((draft) => { draft.name = titleDraft.trim(); return draft; });
+    }
+    setEditingTitle(false);
+  };
+
+  const startRename = () => {
+    setTitleDraft(list.name);
+    setEditingTitle(true);
+  };
+
   const destroyNow = async () => {
     try {
       await deleteList(slug);
     } catch {
+      setConfirmDelete(false);
       setSync(translations.list.deleteFailed);
       return;
     }
     setConfirmDelete(false);
+    onBack(slug);
+  };
+
+  /**
+   * Leaving is local-first (the list always disappears from this phone), but
+   * the shared document should stop listing this person as a member. Best
+   * effort: if the list is unreachable, the local removal still goes through.
+   * The last member cannot leave: that would abandon the list with nobody on
+   * it, and deleting it is the deliberate way to get rid of it.
+   */
+  const leave = async () => {
+    const base = listRef.current;
+    const others = base.members.filter((m) => m.id !== me.id);
+    if (others.length === 0) {
+      setLeaveError(translations.leave.lastMember(base.name));
+      return;
+    }
+    const next = { ...base, members: others, rev: (base.rev || 0) + 1, updatedAt: Date.now() };
+    try {
+      await writeList(next);
+      if (channelRef.current) { channelRef.current.push(next); }
+    } catch {
+      /* offline: the local removal still goes through */
+    }
     onBack(slug);
   };
 
@@ -253,21 +319,6 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     return `${base}#/l/${slug}`;
   };
 
-  const share = async () => {
-    const link = shareLink();
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: list.name, text: translations.share.text(slug), url: link });
-      } else {
-        await navigator.clipboard.writeText(link);
-        setCopied("link");
-        setTimeout(() => setCopied(""), 2000);
-      }
-    } catch {
-      setShowShare(true);
-    }
-  };
-
   const copy = async (text, tag) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -276,7 +327,19 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     } catch { /* clipboard unavailable */ }
   };
 
+  const sendLink = async () => {
+    try {
+      await navigator.share({ title: list.name, text: translations.share.text(slug), url: shareLink() });
+    } catch { /* cancelled by the user */ }
+  };
+
+  const openFromMenu = (open) => () => {
+    setShowMenu(false);
+    open();
+  };
+
   /* grouping ---------------------------------------------------------- */
+  // Aisles in list order; inside an aisle, picked-up items sink to the bottom.
   const groups = useMemo(() => {
     if (!list) { return []; }
     const known = list.categories.map((category) => ({ category, items: [] }));
@@ -286,16 +349,27 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
       const group = item.categoryId && byId.has(item.categoryId) ? byId.get(item.categoryId) : loose;
       group.items.push(item);
     }
-    return [...known, loose].filter((group) =>
-      group.items.some((item) => !hideChecked || !item.checked)
-    );
+    return [...known, loose]
+      .map((group) => ({
+        ...group,
+        done: group.items.filter((i) => i.checked).length,
+        total: group.items.length,
+        shown: [
+          ...group.items.filter((i) => !i.checked),
+          ...(hideChecked ? [] : group.items.filter((i) => i.checked)),
+        ],
+      }))
+      .filter((group) => group.shown.length > 0);
   }, [list, hideChecked]);
 
   /* render ------------------------------------------------------------ */
+  const t = translations.list;
+
   if (status === "loading") {
     return (
       <div className="cabas-wrap">
-        <p style={{ color: "var(--muted)" }}>{translations.loading}</p>
+        <div className="cabas-top" />
+        <p className="cabas-pad" style={{ color: "var(--muted)" }}>{translations.loading}</p>
       </div>
     );
   }
@@ -308,11 +382,14 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     }[status];
     return (
       <div className="cabas-wrap">
-        <button className="cabas-btn-ghost" onClick={() => onBack()}>
-          <Icon name="back" /> {translations.back}
-        </button>
+        <div className="cabas-top">
+          <button className="cabas-back" onClick={() => onBack()}>
+            <Icon name="back" /> {t.backToLists}
+          </button>
+        </div>
         <div className="cabas-empty">
-          <div className="display">{message[0]}</div>
+          <Icon name="basket" size={72} strokeWidth={1.3} />
+          <h2>{message[0]}</h2>
           <p>{message[1]}</p>
         </div>
       </div>
@@ -321,96 +398,78 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
 
   const total = list.items.length;
   const done = list.items.filter((i) => i.checked).length;
-  const percent = total ? (done / total) * 100 : 0;
-  const newCategory = list.categories.find((c) => c.id === newCategoryId);
+  const remaining = total - done;
+  const alone = list.members.length === 1 && list.members[0].id === me.id;
+  const editingItem = editingId && list.items.find((i) => i.id === editingId);
+  const showAddExtras = adding || newName.length > 0;
+  const syncFailed = sync && sync !== t.saving;
 
   return (
     <>
-      <div className="cabas-wrap">
+      <div className={"cabas-wrap" + (locked ? " cabas-locked" : "")}>
         <div className="cabas-top">
-          <button className="cabas-btn-ghost" onClick={() => onBack()} aria-label={translations.list.backToHome}>
-            <Icon name="back" /> {translations.list.backToLists}
+          <button className="cabas-back" onClick={() => onBack()}>
+            <Icon name="back" /> {t.backToLists}
           </button>
-          <div style={{ display: "flex", gap: 2 }}>
-            <button className="cabas-icon" data-on={hideChecked ? "true" : "false"}
-              onClick={toggleHideChecked} aria-pressed={hideChecked}
-              aria-label={hideChecked ? translations.list.showChecked : translations.list.hideChecked}>
-              <Icon name={hideChecked ? "eyeOff" : "eye"} />
-            </button>
-            <button className="cabas-icon" onClick={() => setShowAisles(true)}
-              aria-label={translations.list.manageAisles}><Icon name="tag" /></button>
-            <button className="cabas-icon" onClick={() => setShowShare(true)}
-              aria-label={translations.list.shareList}><Icon name="share" /></button>
+          <div className="cabas-top-actions">
             {!locked && (
-              <button className="cabas-icon danger" onClick={() => setConfirmDelete(true)}
-                aria-label={translations.list.deleteList}><Icon name="trash" /></button>
+              <button className="cabas-pill" onClick={() => setShowShare(true)}>
+                <Icon name="share" size={17} /> {t.share}
+              </button>
             )}
+            <button className="cabas-icon-btn" onClick={() => setShowMenu(true)} aria-label={t.menu}>
+              <Icon name="more" />
+            </button>
           </div>
         </div>
 
         <div className="cabas-title-row">
           {editingTitle ? (
             <input className="cabas-title-input" value={titleDraft} autoFocus maxLength={40}
+              aria-label={t.rename}
               onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={() => {
-                if (titleDraft.trim()) { mutate((draft) => { draft.name = titleDraft.trim(); return draft; }); }
-                setEditingTitle(false);
-              }}
+              onBlur={rename}
               onKeyDown={(e) => {
                 if (e.key === "Enter") { e.currentTarget.blur(); }
                 if (e.key === "Escape") { setEditingTitle(false); }
               }} />
-          ) : (
+          ) : locked ? (
             <h1 className="cabas-title">{list.name}</h1>
-          )}
-          {!editingTitle && !locked && (
-            <button className="cabas-icon" style={{ marginTop: 4 }} aria-label={translations.list.renameList}
-              onClick={() => { setTitleDraft(list.name); setEditingTitle(true); }}>
-              <Icon name="pencil" />
+          ) : (
+            <button className="cabas-title-btn" onClick={startRename} aria-label={t.rename}>
+              <h1 className="cabas-title">{list.name}</h1>
+              {total === 0 && <Icon name="pencil" />}
             </button>
           )}
         </div>
 
-        <div className="cabas-progress">
-          <div className="cabas-count">
-            <span className="big">{total - done}</span>
-            <span className="lbl">
-              {translations.list.itemsLeft(total - done)}
-              {total ? translations.list.checkedCount(done, total) : ""}
-            </span>
-          </div>
-          <div className="cabas-bar"><i style={{ width: `${percent}%` }} /></div>
+        <div className="cabas-meta">
+          <Avatars members={list.members} />
+          <span>{alone ? t.alone : formatNames(list.members.map((m) => m.name))}</span>
+          {sync && <span className={"cabas-sync" + (syncFailed ? " is-error" : "")} role="status">{sync}</span>}
         </div>
 
-        <div className="cabas-meta">
-          <span className="cabas-members">
-            {list.members.slice(0, 3).map((m) => (
-              <span className="cabas-av" key={m.id} title={m.name}>
-                {m.name.slice(0, 1).toUpperCase()}
-              </span>
-            ))}
-          </span>
-          <span>{translations.list.members(list.members.length)}</span>
-          <button className="cabas-chip code" onClick={() => copy(slug, "code")}>
-            {copied === "code" ? translations.copied : slug}
-          </button>
-          {sync && <span className="cabas-sync">{sync}</span>}
-        </div>
+        {total > 0 && !locked && (
+          <div className="cabas-progress">
+            <div className="row">
+              <span><b>{remaining}</b>{t.toPick}</span>
+              <span>{t.progress(done, total)}</span>
+            </div>
+            <div className="cabas-bar"><i style={{ width: `${(done / total) * 100}%` }} /></div>
+          </div>
+        )}
 
         {locked && (
-          <div className="cabas-banner done">
-            <h2>{translations.list.completedTitle}</h2>
-            <p>
-              {translations.list.completedBody(
-                formatDate(list.completedAt),
-                formatDate(list.purgeAt),
-                daysLeft(list.purgeAt)
-              )}
-            </p>
+          <div className="cabas-banner">
+            <h3>{t.completedTitle(formatDate(list.completedAt))}</h3>
+            <p>{t.completedBody(formatDate(list.purgeAt), daysLeft(list.purgeAt))}</p>
             <div className="acts">
-              <button className="cabas-btn" onClick={reopen}>{translations.list.reopen}</button>
-              <button className="cabas-btn cabas-btn-danger" onClick={() => setConfirmDelete(true)}>
-                {translations.list.deleteNow}
+              <button className="cabas-btn cabas-btn-primary cabas-btn-inline cabas-btn-small" onClick={reopen}>
+                {t.reopen}
+              </button>
+              <button className="cabas-btn cabas-btn-danger-text cabas-btn-inline cabas-btn-small"
+                onClick={() => setConfirmDelete(true)}>
+                {t.deleteNow}
               </button>
             </div>
           </div>
@@ -418,40 +477,33 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
 
         {total === 0 ? (
           <div className="cabas-empty">
-            <div className="display">{translations.list.emptyTitle}</div>
-            <p>{translations.list.emptyBlurb}</p>
+            <Icon name="basket" size={72} strokeWidth={1.3} />
+            <h2>{t.emptyTitle}</h2>
+            <p>{t.emptyBlurb}</p>
+            {alone && !locked && (
+              <button className="cabas-btn cabas-btn-secondary cabas-btn-inline"
+                onClick={() => setShowShare(true)}>
+                <Icon name="share" /> {t.invite}
+              </button>
+            )}
           </div>
         ) : groups.length === 0 ? (
           <div className="cabas-empty">
-            <div className="display">{translations.list.allCheckedTitle}</div>
-            <p>{translations.list.allCheckedBlurb}</p>
+            <h2>{t.allCheckedTitle}</h2>
+            <p>{t.allCheckedBlurb}</p>
           </div>
         ) : (
           groups.map((group) => (
             <section className="cabas-aisle" key={group.category.id || "none"}>
               <div className="cabas-aisle-head">
-                <span className="rule"
-                  style={{ background: HUES[group.category.color] || HUES.slate }} />
-                <span className="nm">{group.category.name}</span>
-                <span className="ct">
-                  {group.items.filter((i) => i.checked).length}/{group.items.length}
-                </span>
+                <span className="sq" style={{ background: HUES[group.category.color] || HUES.slate }} />
+                <h2 className="nm">{group.category.name}</h2>
+                <span className="ct">{group.done}/{group.total}</span>
               </div>
-              <ul className="cabas-items">
-                {group.items.filter((item) => !hideChecked || !item.checked).map((item) => (
-                  <ItemRow
-                    key={item.id} item={item} categories={list.categories} locked={locked}
-                    onToggle={() => toggle(item.id)}
-                    onSave={(patch) => mutate((draft) => {
-                      const target = draft.items.find((i) => i.id === item.id);
-                      if (target) { Object.assign(target, patch); }
-                      return draft;
-                    })}
-                    onDelete={() => mutate((draft) => {
-                      draft.items = draft.items.filter((i) => i.id !== item.id);
-                      return draft;
-                    })}
-                  />
+              <ul className="cabas-card cabas-items">
+                {group.shown.map((item) => (
+                  <ItemRow key={item.id} item={item} me={me} locked={locked}
+                    onToggle={() => toggle(item.id)} onEdit={() => setEditingId(item.id)} />
                 ))}
               </ul>
             </section>
@@ -460,85 +512,129 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
       </div>
 
       {!locked && (
-        <div className="cabas-add">
+        <form className="cabas-add" onSubmit={addItem}
+          onFocus={() => setAdding(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAdding(false); } }}>
           <div className="cabas-add-inner">
-            <div className="line">
-              <input className="cabas-input" value={newName} maxLength={60}
-                placeholder={translations.item.addPlaceholder}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addItem()} />
-              <button className="cabas-btn cabas-btn-primary" disabled={!newName.trim()}
-                onClick={addItem} aria-label={translations.item.add}>
-                <Icon name="plus" />
+            {showAddExtras && (
+              <AisleChips categories={list.categories} value={newCategoryId}
+                onChange={setNewCategoryId} scroll keepFocus />
+            )}
+            <div className="cabas-add-row">
+              <input className="cabas-input name" value={newName} maxLength={60}
+                placeholder={translations.item.addPlaceholder} aria-label={translations.item.addPlaceholder}
+                enterKeyHint="done"
+                onChange={(e) => setNewName(e.target.value)} />
+              {showAddExtras && (
+                <input className="cabas-input qty" value={newQty} maxLength={16}
+                  placeholder={translations.item.quantityShort} aria-label={translations.item.quantity}
+                  enterKeyHint="done"
+                  onChange={(e) => setNewQty(e.target.value)} />
+              )}
+              <button type="submit" className="cabas-plus" disabled={!newName.trim()}
+                onMouseDown={(e) => e.preventDefault()} aria-label={translations.item.add}>
+                <Icon name="plus" size={22} strokeWidth={2.2} />
               </button>
             </div>
-            <div className="sub">
-              <div className="cabas-select-wrap">
-                <span className="dot" style={{ background: newCategory ? HUES[newCategory.color] || HUES.slate : HUES.slate }} />
-                <select className="cabas-select" value={newCategoryId}
-                  onChange={(e) => setNewCategoryId(e.target.value)} aria-label={translations.item.aisle}>
-                  <option value="" style={{ color: HUES.slate }}>{translations.noAisle}</option>
-                  {list.categories.map((c) => (
-                    <option key={c.id} value={c.id} style={{ color: HUES[c.color] || HUES.slate }}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <input className="cabas-input" value={newQty} maxLength={16}
-                placeholder={translations.item.quantity} aria-label={translations.item.quantity}
-                onChange={(e) => setNewQty(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addItem()} />
-            </div>
           </div>
-        </div>
+        </form>
       )}
 
-      {showDone && (
-        <Modal title={translations.done.modalTitle}
-          onClose={() => { declinedRef.current = true; setShowDone(false); }}>
-          <h2>{translations.done.title}</h2>
-          <p>{translations.done.body(slug, formatDate(Date.now() + PURGE_DELAY_MS))}</p>
-          <div className="acts">
-            <button className="cabas-btn cabas-btn-primary" onClick={complete}>
-              {translations.done.confirm}
-            </button>
-            <button className="cabas-btn"
-              onClick={() => { declinedRef.current = true; setShowDone(false); }}>
-              {translations.done.keepEditing}
+      {showMenu && (
+        <Modal title={t.menu} onClose={() => setShowMenu(false)}>
+          <ul className="cabas-menu">
+            <li>
+              <button className="cabas-menu-row" role="switch" aria-checked={hideChecked}
+                onClick={toggleHideChecked}>
+                <Icon name="eyeOff" /> {translations.menu.hideChecked}
+                <span className="cabas-switch" aria-hidden="true" />
+              </button>
+            </li>
+            {!locked && (
+              <li>
+                <button className="cabas-menu-row" onClick={openFromMenu(() => setShowAisles(true))}>
+                  <Icon name="tag" /> {translations.menu.aisles}
+                  <span className="r">{list.categories.length}</span>
+                </button>
+              </li>
+            )}
+            {!locked && (
+              <li>
+                <button className="cabas-menu-row" onClick={openFromMenu(startRename)}>
+                  <Icon name="pencil" /> {translations.menu.rename}
+                </button>
+              </li>
+            )}
+            {!locked && total > 0 && (
+              <li>
+                <button className="cabas-menu-row" onClick={openFromMenu(() => setShowDone("manual"))}>
+                  <Icon name="flag" /> {translations.menu.finish}
+                </button>
+              </li>
+            )}
+            <li>
+              <button className="cabas-menu-row"
+                onClick={openFromMenu(() => { setLeaveError(""); setConfirmLeave(true); })}>
+                <Icon name="leave" /> {translations.menu.leave}
+              </button>
+            </li>
+          </ul>
+          <div className="cabas-menu-sep" />
+          <button className="cabas-menu-row is-danger" onClick={openFromMenu(() => setConfirmDelete(true))}>
+            <Icon name="trash" /> {translations.menu.remove}
+          </button>
+        </Modal>
+      )}
+
+      {editingItem && (
+        <ItemSheet item={editingItem} categories={list.categories}
+          onSave={(patch) => saveItem(editingItem.id, patch)}
+          onDelete={() => deleteItem(editingItem.id)}
+          onClose={() => setEditingId(null)} />
+      )}
+
+      {showShare && (
+        <Modal title={translations.share.title} onClose={() => setShowShare(false)}>
+          <h2>{translations.share.title}</h2>
+          <p>{translations.share.blurb}</p>
+          <button className="cabas-bigcode" onClick={() => copy(slug, "code")}>
+            <span className="c">
+              {copied === "code"
+                ? translations.copied
+                : slug.split("-").map((part, i) => (
+                  <span key={i} style={{ color: "inherit" }}>{i > 0 && <span>-</span>}{part}</span>
+                ))}
+            </span>
+            <span className="h">{translations.share.codeHint}</span>
+          </button>
+          <div className="cabas-stack">
+            {typeof navigator !== "undefined" && navigator.share && (
+              <button className="cabas-btn cabas-btn-primary" onClick={sendLink}>
+                <Icon name="share" /> {translations.share.send}
+              </button>
+            )}
+            <button className={"cabas-btn " + (navigator.share ? "cabas-btn-secondary" : "cabas-btn-primary")}
+              onClick={() => copy(shareLink(), "link")}>
+              <Icon name="link" /> {copied === "link" ? translations.copied : translations.share.copyLink}
             </button>
           </div>
         </Modal>
       )}
 
-      {showShare && (
-        <Modal title={translations.share.modalTitle} onClose={() => setShowShare(false)}>
-          <h2>{translations.share.title}</h2>
-          <p>{translations.share.blurb}</p>
-
-          <span className="cabas-label">{translations.share.link}</span>
-          <div className="cabas-row" style={{ marginBottom: 14 }}>
-            <input className="cabas-input" readOnly value={shareLink()}
-              onFocus={(e) => e.target.select()} />
-            <button className="cabas-btn" onClick={() => copy(shareLink(), "link")}>
-              {copied === "link" ? translations.copied : translations.copy}
+      {showDone && (
+        <Modal variant="dialog" title={translations.done.title} onClose={declineDone}>
+          <h2>{remaining === 0 ? translations.done.title : translations.done.titleEarly}</h2>
+          <p>
+            {remaining > 0 && translations.done.remaining(remaining)}
+            {translations.done.body(slug, formatDate(Date.now() + PURGE_DELAY_MS))}
+          </p>
+          <div className="cabas-stack">
+            <button className="cabas-btn cabas-btn-primary" onClick={complete}>
+              {translations.done.confirm}
             </button>
-          </div>
-
-          <span className="cabas-label">{translations.share.orCode}</span>
-          <div className="cabas-row">
-            <input className="cabas-input" readOnly value={slug} onFocus={(e) => e.target.select()}
-              style={{ fontFamily: "ui-monospace, Menlo, monospace" }} />
-            <button className="cabas-btn" onClick={() => copy(slug, "shareCode")}>
-              {copied === "shareCode" ? translations.copied : translations.copy}
+            <button className="cabas-btn cabas-btn-text" onClick={declineDone}>
+              {translations.done.later}
             </button>
-          </div>
-
-          <div className="acts">
-            {navigator.share && (
-              <button className="cabas-btn cabas-btn-primary" onClick={share}>{translations.share.send}</button>
-            )}
-            <button className="cabas-btn" onClick={() => setShowShare(false)}>{translations.close}</button>
           </div>
         </Modal>
       )}
@@ -565,23 +661,57 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
             if (category) { category.color = color; }
             return draft;
           })}
-          onDelete={(id) => mutate((draft) => {
-            draft.categories = draft.categories.filter((c) => c.id !== id);
-            draft.items = draft.items.map((item) =>
-              item.categoryId === id ? { ...item, categoryId: null } : item);
+          onReorder={(ids) => mutate((draft) => {
+            const rank = new Map(ids.map((id, i) => [id, i]));
+            draft.categories.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
             return draft;
           })}
+          onDelete={(id) => {
+            mutate((draft) => {
+              draft.categories = draft.categories.filter((c) => c.id !== id);
+              draft.items = draft.items.map((item) =>
+                item.categoryId === id ? { ...item, categoryId: null } : item);
+              return draft;
+            });
+            if (newCategoryId === id) { setNewCategoryId(""); }
+          }}
         />
       )}
 
+      {confirmLeave && (
+        <Modal variant="dialog" title={translations.leave.title} onClose={() => setConfirmLeave(false)}>
+          <h2>{translations.leave.title}</h2>
+          <p>{leaveError || translations.leave.body(list.name)}</p>
+          <div className="cabas-stack">
+            {leaveError ? (
+              <button className="cabas-btn cabas-btn-danger"
+                onClick={() => { setConfirmLeave(false); setConfirmDelete(true); }}>
+                {translations.menu.remove}
+              </button>
+            ) : (
+              <button className="cabas-btn cabas-btn-primary" onClick={leave}>
+                {translations.leave.confirm}
+              </button>
+            )}
+            <button className="cabas-btn cabas-btn-text" style={{ color: "var(--ink)" }}
+              onClick={() => setConfirmLeave(false)}>
+              {translations.cancel}
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {confirmDelete && (
-        <Modal title={translations.destroy.modalTitle} onClose={() => setConfirmDelete(false)}>
-          <h2>{translations.destroy.title}</h2>
-          <p>{translations.destroy.body(slug)}</p>
-          <div className="acts">
-            <button className="cabas-btn" onClick={() => setConfirmDelete(false)}>{translations.cancel}</button>
+        <Modal variant="dialog" title={translations.destroy.title(list.name)} onClose={() => setConfirmDelete(false)}>
+          <h2>{translations.destroy.title(list.name)}</h2>
+          <p>{translations.destroy.body}</p>
+          <div className="cabas-stack">
             <button className="cabas-btn cabas-btn-danger" onClick={destroyNow}>
               {translations.destroy.confirm}
+            </button>
+            <button className="cabas-btn cabas-btn-text" style={{ color: "var(--ink)" }}
+              onClick={() => setConfirmDelete(false)}>
+              {translations.cancel}
             </button>
           </div>
         </Modal>

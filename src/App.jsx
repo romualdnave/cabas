@@ -7,7 +7,7 @@ import ListScreen from "./components/ListScreen";
 
 import { prefs, readList, writeList, missingConfig } from "./storage";
 import { translations } from "./i18n";
-import { uid } from "./helpers";
+import { uid, summarize } from "./helpers";
 
 // Aisle names come from the locale, colours do not.
 const DEFAULT_AISLE_COLORS = [
@@ -28,11 +28,17 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const makeSlug = () =>
   `${pick(FIRST_WORDS)}-${pick(SECOND_WORDS)}-${Math.floor(100 + Math.random() * 900)}`;
 
-function newList(name, author) {
+/** Lists are created in one tap, named after the day; renaming comes later. */
+const defaultName = () =>
+  translations.defaultListName(
+    new Date().toLocaleDateString(translations.dateLocale, { day: "numeric", month: "short" })
+  );
+
+function newList(author) {
   const now = Date.now();
   return {
     slug: makeSlug(),
-    name: name || translations.defaultListName,
+    name: defaultName(),
     createdAt: now,
     updatedAt: now,
     rev: 1,
@@ -57,6 +63,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [slug, setSlug] = useState(null);
   const [recent, setRecent] = useState([]);
+  const [renaming, setRenaming] = useState(false);
   const idRef = useRef(null);
 
   /** Drops one entry from the locally cached list of recently opened lists. */
@@ -70,21 +77,22 @@ export default function App() {
 
   /**
    * The cached list is a local convenience, so it drifts as soon as a list is
-   * removed elsewhere. Check each entry once at startup and drop the ones that
-   * are really gone. A network error is not proof of absence, so those stay.
+   * changed or removed elsewhere. Read each entry once at startup: refresh its
+   * summary (progress shown on the home screen) and drop the ones that are
+   * really gone. A network error is not proof of absence, so those stay.
    */
-  const pruneMissing = useCallback(async (entries) => {
+  const refreshRecent = useCallback(async (entries) => {
     const checked = await Promise.all(
       entries.map(async (entry) => {
         try {
-          return (await readList(entry.slug)) ? entry : null;
+          const list = await readList(entry.slug);
+          return list ? summarize(list) : null;
         } catch {
           return entry;
         }
       })
     );
     const alive = checked.filter(Boolean);
-    if (alive.length === entries.length) { return; }
     setRecent(alive);
     prefs.set("mylists", alive).catch(() => {});
   }, []);
@@ -100,18 +108,19 @@ export default function App() {
       const savedRecent = await prefs.get("mylists");
       if (Array.isArray(savedRecent) && savedRecent.length) {
         setRecent(savedRecent);
-        pruneMissing(savedRecent);
+        refreshRecent(savedRecent);
       }
       const route = window.location.hash.match(/#\/l\/([a-z0-9-]+)/i);
       if (route) { setSlug(route[1].toLowerCase()); }
       setReady(true);
     })();
-  }, [pruneMissing]);
+  }, [refreshRecent]);
 
+  /** Called on every change of the open list, so the home screen stays current. */
   const remember = useCallback((list) => {
     setRecent((previous) => {
       const next = [
-        { slug: list.slug, name: list.name },
+        summarize(list),
         ...previous.filter((entry) => entry.slug !== list.slug),
       ].slice(0, 8);
       prefs.set("mylists", next).catch(() => {});
@@ -130,8 +139,8 @@ export default function App() {
     window.location.hash = "";
   }, [forget]);
 
-  const createList = useCallback(async (name) => {
-    let list = newList(name, me);
+  const createList = useCallback(async () => {
+    let list = newList(me);
     // Slugs are random, so a collision is unlikely but not impossible.
     for (let attempt = 0; attempt < 5; attempt++) {
       let clash = null;
@@ -148,6 +157,7 @@ export default function App() {
     if (!idRef.current) { idRef.current = uid(); }
     const person = { id: idRef.current, name };
     setMe(person);
+    setRenaming(false);
     prefs.set("me", person).catch(() => {});
   };
 
@@ -161,13 +171,14 @@ export default function App() {
 
   return (
     <div className="cabas">
-      {!ready ? null : !me ? (
-        <Onboarding onDone={saveMe} />
+      {!ready ? null : !me || renaming ? (
+        <Onboarding initialName={renaming ? me.name : ""} onDone={saveMe}
+          onCancel={renaming ? () => setRenaming(false) : null} />
       ) : slug ? (
         <ListScreen slug={slug} me={me} onBack={backHome} onTouch={remember} onGone={forget} />
       ) : (
         <Home me={me} recent={recent} onOpen={openList} onCreate={createList}
-          onChangeName={() => setMe(null)} onLeave={forget} />
+          onChangeName={() => setRenaming(true)} />
       )}
     </div>
   );

@@ -15,7 +15,7 @@
 const en = {
   htmlLang: "en",
   dateLocale: "en-GB",
-  defaultListName: "Groceries",
+  defaultListName: (day) => `Groceries, ${day}`,
   defaultAisles: [
     "Fruit & veg",
     "Bakery",
@@ -28,126 +28,153 @@ const en = {
   ],
   noAisle: "No aisle",
   loading: "Opening…",
-  copy: "Copy",
   copied: "Copied",
   close: "Close",
   cancel: "Cancel",
   save: "Save",
   remove: "Delete",
   back: "Back",
+  ok: "OK",
 
   onboarding: {
-    title: "One list, two phones.",
-    blurb: "This name shows next to the items you check off. Nothing else is stored.",
+    title: ["One list,", "two phones."],
+    steps: [
+      "Create a shopping list.",
+      "Send the link to the person you shop with.",
+      "Each of you checks off what goes in the basket, live.",
+    ],
     label: "Your first name",
     placeholder: "Alex",
-    submit: "Continue",
+    hint: "Shown next to the items you check off. Nothing else is stored.",
+    submit: "Get started",
+    renameTitle: "Change your name",
+    renameSubmit: "Save",
   },
 
   home: {
+    title: "Your lists",
     greeting: (name) => `Hello ${name}.`,
-    blurb: "Create a list, send the link, fill it in together.",
+    changeName: (name) => `Signed in as ${name}. Change name`,
     newList: "New list",
-    newListPlaceholder: "This week's groceries",
-    create: "Create",
-    joinList: "Join a list",
-    open: "Open",
+    haveCode: "I have a list code",
+    createFailed: "The list could not be created. Check your connection.",
+    emptyTitle: "No lists yet.",
+    emptyBody: "Create one, or open the one someone sent you.",
+    left: (left, total) => `${left} left of ${total}`,
+    count: (n) => (n === 1 ? "1 item" : `${n} items`),
+    allTaken: (n) => `All ${n} picked up`,
+    empty: "Empty",
+    finished: (purgeOn) => `Finished · erased on ${purgeOn}`,
+  },
+
+  join: {
+    title: "Join a list",
+    blurb: "Type the code you were given, or paste the link.",
+    label: "List code",
+    open: "Open list",
     notFound: "No list has that code. Check the hyphens.",
     unreachable: "The database isn't responding. Try again in a moment.",
-    yourLists: "Your lists",
-    leaveList: (name) => `Leave ${name}`,
-    leaveTitle: "Leave this list?",
-    leaveBody: (name) =>
-      `“${name}” is removed from your lists on this phone. It still exists and the other person keeps their access — you can rejoin any time with its code.`,
-    leaveConfirm: "Leave list",
-    leaveLastMember: (name) =>
-      `You're the only member of “${name}”. Leaving would abandon it with nobody attached — open it and delete it instead if you're done with it.`,
-    signedInAs: (name) => `Signed in as ${name}.`,
-    changeName: "Change name",
   },
 
   list: {
     backToLists: "Lists",
-    backToHome: "Back to home",
-    manageAisles: "Manage aisles",
-    shareList: "Share list",
-    deleteList: "Delete list",
-    renameList: "Rename list",
-    itemsLeft: (n) => (n === 1 ? "item to pick up" : "items to pick up"),
-    checkedCount: (done, total) => ` · ${done}/${total} checked`,
-    members: (n) => (n > 1 ? `${n} people` : "just you"),
+    share: "Share",
+    menu: "List options",
+    rename: "Rename list",
+    toPick: "to pick up",
+    progress: (done, total) => `${done} of ${total}`,
+    alone: "Nobody else yet",
     saving: "Saving…",
-    saveFailed: "Offline — change not saved",
+    saveFailed: "Offline — not saved",
     deleteFailed: "Delete failed — database unreachable",
-    emptyTitle: "Nothing to buy yet.",
-    emptyBlurb: "Add a first item at the bottom of the screen.",
-    hideChecked: "Hide checked items",
-    showChecked: "Show checked items",
-    allCheckedTitle: "Everything is checked.",
-    allCheckedBlurb: "Show checked items again to see them.",
-    completedTitle: "List completed",
-    completedBody: (completedOn, purgeOn, days) =>
-      `Marked done on ${completedOn}. The code and all its data are erased for good on ${purgeOn}, in ${days} days.`,
-    reopen: "Reopen list",
+    emptyTitle: "The basket is empty.",
+    emptyBlurb: "Add a first item at the bottom of the screen, then share the list.",
+    invite: "Invite someone",
+    allCheckedTitle: "Everything is picked up.",
+    allCheckedBlurb: "Picked-up items are hidden. Show them again from the ⋯ menu.",
+    completedTitle: (completedOn) => `List finished on ${completedOn}`,
+    completedBody: (purgeOn, days) =>
+      `It is read-only. The code and its data are erased on ${purgeOn}, in ${days} ${days === 1 ? "day" : "days"}.`,
+    reopen: "Reopen",
     deleteNow: "Delete now",
+  },
+
+  menu: {
+    hideChecked: "Hide picked-up items",
+    aisles: "Aisles",
+    rename: "Rename list",
+    finish: "Finish list",
+    leave: "Leave list",
+    remove: "Delete list",
   },
 
   item: {
     check: (name) => `Check off ${name}`,
     uncheck: (name) => `Uncheck ${name}`,
     edit: (name) => `Edit ${name}`,
-    remove: (name) => `Delete ${name}`,
     takenBy: (name) => `taken by ${name}`,
+    takenByYou: "taken by you",
+    nameLabel: "Item",
     quantity: "Quantity",
+    quantityShort: "Qty",
     addPlaceholder: "Add an item",
     add: "Add",
     aisle: "Aisle",
+    editTitle: "Edit item",
   },
 
   aisles: {
     title: "Aisles",
-    blurb:
-      "Aisles show in list order. Deleting one keeps its items: they move to “No aisle”.",
-    colour: "Aisle colour",
+    blurb: "In the order you walk through the shop. Drag the handle to reorder.",
     colourNamed: (hue) => `Colour ${hue}`,
-    rename: (name) => `Rename ${name}`,
-    remove: (name) => `Delete ${name}`,
-    addLabel: "Add an aisle",
+    edit: (name) => `Edit ${name}`,
+    move: (name) => `Move ${name}`,
+    nameLabel: "Aisle name",
+    add: "Add an aisle",
     addPlaceholder: "Baby, pet food…",
-    add: "Add",
+    addConfirm: "Add",
+    removeAisle: "Delete aisle",
     confirmTitle: "Delete this aisle?",
     confirmBody: (count) =>
-      `${count} item(s) move to “No aisle”. The aisle disappears for everyone.`,
+      count === 0
+        ? "It disappears for everyone."
+        : `${count} ${count === 1 ? "item moves" : "items move"} to “No aisle”. The aisle disappears for everyone.`,
     keep: "Keep aisle",
     confirmDelete: "Delete aisle",
   },
 
   share: {
-    modalTitle: "Share list",
-    title: "Share with one person",
-    blurb:
-      "Anyone who opens this link joins the list with exactly your rights: add, edit, delete, finish.",
-    link: "Link",
-    orCode: "Or read out the code",
-    send: "Send…",
+    title: "Invite someone",
+    blurb: "Whoever opens the link joins the list with the same rights as you.",
+    codeHint: "Code to read out over the phone · tap to copy",
+    send: "Send the link",
+    copyLink: "Copy the link",
     text: (slug) => `Our list: ${slug}`,
   },
 
   done: {
-    modalTitle: "List completed",
-    title: "Everything is checked.",
+    title: "Everything's in the basket.",
+    titleEarly: "Finish the list?",
+    remaining: (n) => `${n} ${n === 1 ? "item is" : "items are"} not picked up yet. `,
     body: (slug, purgeOn) =>
-      `You can mark the list as done. The code ${slug} stops working and all its data is erased for good on ${purgeOn}.`,
-    confirm: "Mark list as done",
-    keepEditing: "Keep editing",
+      `Finishing locks the list. The code ${slug} and all its data are erased on ${purgeOn}.`,
+    confirm: "Finish list",
+    later: "Not yet",
+  },
+
+  leave: {
+    title: "Leave this list?",
+    body: (name) =>
+      `“${name}” is removed from this phone. It still exists for the others, and you can rejoin with its code.`,
+    confirm: "Leave list",
+    lastMember: (name) =>
+      `You're the only member of “${name}”. Leaving would abandon it — delete it instead if you're done with it.`,
   },
 
   destroy: {
-    modalTitle: "Delete list",
-    title: "Delete permanently?",
-    body: (slug) =>
-      `The code ${slug}, its items and its aisles are erased right away, for both of you. This cannot be undone.`,
-    confirm: "Delete now",
+    title: (name) => `Delete “${name}”?`,
+    body: "The list, its items and its aisles disappear right away, for everyone on it. This cannot be undone.",
+    confirm: "Delete",
   },
 
   errors: {
@@ -155,7 +182,7 @@ const en = {
     unreachableBody:
       "The list could not be loaded. Check your connection, then reload the page.",
     purgedTitle: "This list has been deleted.",
-    purgedBody: "It was marked done more than 7 days ago. Its data is gone.",
+    purgedBody: "It was finished more than 7 days ago. Its data is gone.",
     missingTitle: "This list does not exist.",
     missingBody: "The code may be wrong, or the list was deleted.",
   },
@@ -178,7 +205,7 @@ const en = {
 const fr = {
   htmlLang: "fr",
   dateLocale: "fr-FR",
-  defaultListName: "Courses",
+  defaultListName: (day) => `Courses du ${day}`,
   defaultAisles: [
     "Fruits & légumes",
     "Boulangerie",
@@ -191,127 +218,153 @@ const fr = {
   ],
   noAisle: "Sans rayon",
   loading: "Ouverture…",
-  copy: "Copier",
   copied: "Copié",
   close: "Fermer",
   cancel: "Annuler",
   save: "Enregistrer",
   remove: "Supprimer",
   back: "Retour",
+  ok: "OK",
 
   onboarding: {
-    title: "Une liste, deux téléphones.",
-    blurb:
-      "Ce prénom apparaîtra à côté des articles que vous cochez. Rien d'autre n'est enregistré.",
+    title: ["Une liste,", "deux téléphones."],
+    steps: [
+      "Créez une liste de courses.",
+      "Envoyez le lien à la personne avec qui vous faites les courses.",
+      "Chacun coche ce qu'il met dans le cabas, en direct.",
+    ],
     label: "Votre prénom",
     placeholder: "Camille",
-    submit: "Continuer",
+    hint: "Affiché à côté des articles que vous cochez. Rien d'autre n'est enregistré.",
+    submit: "Commencer",
+    renameTitle: "Changer de prénom",
+    renameSubmit: "Enregistrer",
   },
 
   home: {
+    title: "Vos listes",
     greeting: (name) => `Bonjour ${name}.`,
-    blurb: "Créez une liste, envoyez le lien, remplissez-la à deux.",
+    changeName: (name) => `Connecté en tant que ${name}. Changer de prénom`,
     newList: "Nouvelle liste",
-    newListPlaceholder: "Courses de la semaine",
-    create: "Créer",
-    joinList: "Rejoindre une liste",
-    open: "Ouvrir",
-    notFound: "Aucune liste ne porte ce code. Vérifiez les tirets.",
+    haveCode: "J'ai un code de liste",
+    createFailed: "La liste n'a pas pu être créée. Vérifiez votre connexion.",
+    emptyTitle: "Aucune liste pour l'instant.",
+    emptyBody: "Créez-en une, ou ouvrez celle qu'on vous a envoyée.",
+    left: (left, total) => `${left} ${left === 1 ? "restant" : "restants"} sur ${total}`,
+    count: (n) => (n === 1 ? "1 article" : `${n} articles`),
+    allTaken: (n) => (n === 1 ? "1 article pris" : `Les ${n} articles sont pris`),
+    empty: "Vide",
+    finished: (purgeOn) => `Terminée · effacée le ${purgeOn}`,
+  },
+
+  join: {
+    title: "Rejoindre une liste",
+    blurb: "Saisissez le code qu'on vous a transmis, ou collez le lien.",
+    label: "Code de la liste",
+    open: "Ouvrir la liste",
+    notFound: "Aucune liste avec ce code. Vérifiez les tirets.",
     unreachable: "La base ne répond pas. Réessayez dans un instant.",
-    yourLists: "Vos listes",
-    leaveList: (name) => `Quitter ${name}`,
-    leaveTitle: "Quitter cette liste ?",
-    leaveBody: (name) =>
-      `« ${name} » est retirée de vos listes sur ce téléphone. Elle continue d'exister et l'autre personne garde son accès — vous pouvez la rejoindre à tout moment avec son code.`,
-    leaveConfirm: "Quitter la liste",
-    leaveLastMember: (name) =>
-      `Vous êtes la seule personne sur « ${name} ». La quitter l'abandonnerait sans personne dessus — ouvrez-la plutôt et supprimez-la si vous n'en avez plus besoin.`,
-    signedInAs: (name) => `Connecté en tant que ${name}.`,
-    changeName: "Changer de prénom",
   },
 
   list: {
     backToLists: "Listes",
-    backToHome: "Revenir à l'accueil",
-    manageAisles: "Gérer les rayons",
-    shareList: "Partager la liste",
-    deleteList: "Supprimer la liste",
-    renameList: "Renommer la liste",
-    itemsLeft: (n) => (n === 1 ? "article à prendre" : "articles à prendre"),
-    checkedCount: (done, total) => ` · ${done}/${total} cochés`,
-    members: (n) => (n > 1 ? `${n} personnes` : "vous seul"),
+    share: "Partager",
+    menu: "Options de la liste",
+    rename: "Renommer la liste",
+    toPick: "à prendre",
+    progress: (done, total) => `${done} sur ${total}`,
+    alone: "Personne d'autre pour l'instant",
     saving: "Enregistrement…",
-    saveFailed: "Hors ligne — modification non enregistrée",
+    saveFailed: "Hors ligne — non enregistré",
     deleteFailed: "Suppression impossible — base injoignable",
-    emptyTitle: "Rien à acheter pour l'instant.",
-    emptyBlurb: "Ajoutez un premier article en bas de l'écran.",
-    hideChecked: "Masquer les éléments cochés",
-    showChecked: "Afficher les éléments cochés",
-    allCheckedTitle: "Tout est coché.",
-    allCheckedBlurb: "Affichez les éléments cochés pour les revoir.",
-    completedTitle: "Liste terminée",
-    completedBody: (completedOn, purgeOn, days) =>
-      `Marquée terminée le ${completedOn}. Le code et toutes les données seront définitivement supprimés le ${purgeOn}, dans ${days} jours.`,
-    reopen: "Rouvrir la liste",
+    emptyTitle: "Le cabas est vide.",
+    emptyBlurb: "Ajoutez un premier article en bas de l'écran, puis partagez la liste.",
+    invite: "Inviter quelqu'un",
+    allCheckedTitle: "Tout est pris.",
+    allCheckedBlurb: "Les articles pris sont masqués. Réaffichez-les depuis le menu ⋯.",
+    completedTitle: (completedOn) => `Liste terminée le ${completedOn}`,
+    completedBody: (purgeOn, days) =>
+      `Elle est en lecture seule. Le code et les données seront effacés le ${purgeOn}, dans ${days} ${days === 1 ? "jour" : "jours"}.`,
+    reopen: "Rouvrir",
     deleteNow: "Supprimer maintenant",
+  },
+
+  menu: {
+    hideChecked: "Masquer les articles pris",
+    aisles: "Rayons",
+    rename: "Renommer la liste",
+    finish: "Terminer la liste",
+    leave: "Quitter la liste",
+    remove: "Supprimer la liste",
   },
 
   item: {
     check: (name) => `Cocher ${name}`,
     uncheck: (name) => `Décocher ${name}`,
     edit: (name) => `Modifier ${name}`,
-    remove: (name) => `Supprimer ${name}`,
     takenBy: (name) => `pris par ${name}`,
+    takenByYou: "pris par vous",
+    nameLabel: "Article",
     quantity: "Quantité",
+    quantityShort: "Qté",
     addPlaceholder: "Ajouter un article",
     add: "Ajouter",
     aisle: "Rayon",
+    editTitle: "Modifier l'article",
   },
 
   aisles: {
     title: "Rayons",
-    blurb:
-      "L'ordre des rayons est celui de la liste. Supprimer un rayon ne supprime pas ses articles : ils passent en « Sans rayon ».",
-    colour: "Couleur du rayon",
+    blurb: "Dans l'ordre où vous parcourez le magasin. Faites glisser la poignée pour réordonner.",
     colourNamed: (hue) => `Couleur ${hue}`,
-    rename: (name) => `Renommer ${name}`,
-    remove: (name) => `Supprimer ${name}`,
-    addLabel: "Ajouter un rayon",
+    edit: (name) => `Modifier ${name}`,
+    move: (name) => `Déplacer ${name}`,
+    nameLabel: "Nom du rayon",
+    add: "Ajouter un rayon",
     addPlaceholder: "Bébé, animalerie…",
-    add: "Ajouter",
+    addConfirm: "Ajouter",
+    removeAisle: "Supprimer le rayon",
     confirmTitle: "Supprimer ce rayon ?",
     confirmBody: (count) =>
-      `${count} article(s) passeront en « Sans rayon ». Le rayon disparaîtra pour tout le monde.`,
+      count === 0
+        ? "Il disparaîtra pour tout le monde."
+        : `${count} ${count === 1 ? "article passera" : "articles passeront"} en « Sans rayon ». Le rayon disparaîtra pour tout le monde.`,
     keep: "Garder le rayon",
     confirmDelete: "Supprimer le rayon",
   },
 
   share: {
-    modalTitle: "Partager la liste",
-    title: "Partager avec une personne",
-    blurb:
-      "Qui ouvre ce lien rejoint la liste avec exactement les mêmes droits que vous : ajouter, modifier, supprimer, terminer.",
-    link: "Lien",
-    orCode: "Ou dictez le code",
-    send: "Envoyer…",
+    title: "Inviter quelqu'un",
+    blurb: "La personne qui ouvre le lien rejoint la liste avec les mêmes droits que vous.",
+    codeHint: "Code à dicter par téléphone · touchez pour copier",
+    send: "Envoyer le lien",
+    copyLink: "Copier le lien",
     text: (slug) => `Notre liste : ${slug}`,
   },
 
   done: {
-    modalTitle: "Liste terminée",
-    title: "Tout est coché.",
+    title: "Tout est dans le cabas.",
+    titleEarly: "Terminer la liste ?",
+    remaining: (n) => `${n} ${n === 1 ? "article n'est pas encore pris" : "articles ne sont pas encore pris"}. `,
     body: (slug, purgeOn) =>
-      `Vous pouvez marquer la liste comme terminée. Le code ${slug} cessera de fonctionner et l'ensemble des données sera définitivement supprimé le ${purgeOn}.`,
-    confirm: "Marquer la liste terminée",
-    keepEditing: "Continuer à modifier",
+      `Terminer la liste la verrouille. Le code ${slug} et toutes ses données seront effacés le ${purgeOn}.`,
+    confirm: "Terminer la liste",
+    later: "Pas encore",
+  },
+
+  leave: {
+    title: "Quitter cette liste ?",
+    body: (name) =>
+      `« ${name} » est retirée de ce téléphone. Elle continue d'exister pour les autres, et vous pourrez la rejoindre avec son code.`,
+    confirm: "Quitter la liste",
+    lastMember: (name) =>
+      `Vous êtes la seule personne sur « ${name} ». La quitter l'abandonnerait : supprimez-la plutôt si vous n'en avez plus besoin.`,
   },
 
   destroy: {
-    modalTitle: "Supprimer la liste",
-    title: "Supprimer définitivement ?",
-    body: (slug) =>
-      `Le code ${slug}, les articles et les rayons seront effacés immédiatement, pour vous deux. C'est irréversible.`,
-    confirm: "Supprimer maintenant",
+    title: (name) => `Supprimer « ${name} » ?`,
+    body: "La liste, ses articles et ses rayons disparaissent tout de suite, pour tous ses membres. Impossible d'annuler.",
+    confirm: "Supprimer",
   },
 
   errors: {
@@ -320,7 +373,7 @@ const fr = {
       "La liste n'a pas pu être chargée. Vérifiez votre connexion, puis rechargez la page.",
     purgedTitle: "Cette liste a été supprimée.",
     purgedBody:
-      "Elle avait été marquée terminée il y a plus de 7 jours. Ses données sont effacées.",
+      "Elle avait été terminée il y a plus de 7 jours. Ses données sont effacées.",
     missingTitle: "Cette liste n'existe pas.",
     missingBody: "Le code est peut-être erroné, ou la liste a été supprimée.",
   },
@@ -349,3 +402,17 @@ const locale =
     : "en";
 
 export const translations = dictionaries[locale];
+
+/** Dates as people say them: "9 December" / "9 décembre". */
+export const formatDate = (timestamp, withYear = false) =>
+  new Date(timestamp).toLocaleDateString(translations.dateLocale, {
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+
+/** "Romu and Léa", "Romu, Léa et Max". */
+export const formatNames = (names) =>
+  typeof Intl !== "undefined" && Intl.ListFormat
+    ? new Intl.ListFormat(translations.dateLocale, { type: "conjunction" }).format(names)
+    : names.join(", ");
