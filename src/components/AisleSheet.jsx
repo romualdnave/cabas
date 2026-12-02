@@ -114,7 +114,7 @@ export default function AisleSheet({ list, onClose, onAdd, onRename, onRecolor, 
             <li key={id} ref={(el) => (el ? rows.current.set(id, el) : rows.current.delete(id))}
               className={dragId === id ? "is-dragging" : ""}>
               <div className="cabas-aisle-row">
-                <button className="cabas-grip" aria-label={t.move(c.name)}
+                <button className="cabas-grip" data-own-gesture aria-label={t.move(c.name)}
                   onPointerDown={(e) => startDrag(e, id)} onPointerMove={moveDrag}
                   onPointerUp={endDrag} onPointerCancel={endDrag}
                   onKeyDown={(e) => nudge(e, id)}>
