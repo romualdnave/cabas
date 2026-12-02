@@ -24,6 +24,12 @@ const DEFAULT_AISLE_COLORS = [
 // the phone, which is how most people will share a list.
 const FIRST_WORDS = ["apple", "basil", "lemon", "olive", "saffron", "cumin", "cherry", "hazel", "mint", "tomato", "apricot", "rosemary"];
 const SECOND_WORDS = ["butterfly", "comet", "lantern", "cabin", "wave", "cloud", "hummingbird", "syrup", "shelter", "garden", "fanfare", "compass"];
+/** The list a URL points at (`#/l/lemon-cabin-204`), or null for home. */
+const slugFromHash = () => {
+  const route = window.location.hash.match(/^#\/l\/([a-z0-9-]+)/i);
+  return route ? route[1].toLowerCase() : null;
+};
+
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const makeSlug = () =>
   `${pick(FIRST_WORDS)}-${pick(SECOND_WORDS)}-${Math.floor(100 + Math.random() * 900)}`;
@@ -110,11 +116,24 @@ export default function App() {
         setRecent(savedRecent);
         refreshRecent(savedRecent);
       }
-      const route = window.location.hash.match(/#\/l\/([a-z0-9-]+)/i);
-      if (route) { setSlug(route[1].toLowerCase()); }
+      setSlug(slugFromHash());
       setReady(true);
     })();
   }, [refreshRecent]);
+
+  /*
+   * The URL decides which screen shows. Back and forward (including the iOS
+   * edge swipe) change the URL without going through the app, so follow it.
+   */
+  useEffect(() => {
+    const follow = () => setSlug(slugFromHash());
+    window.addEventListener("popstate", follow);
+    window.addEventListener("hashchange", follow);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      window.removeEventListener("hashchange", follow);
+    };
+  }, []);
 
   /** Called on every change of the open list, so the home screen stays current. */
   const remember = useCallback((list) => {
@@ -128,15 +147,25 @@ export default function App() {
     });
   }, []);
 
+  // Entries pushed from home are marked, so "back" can really go back.
   const openList = useCallback((next) => {
+    window.history.pushState({ cabas: "list", fromHome: true }, "", `#/l/${next}`);
     setSlug(next);
-    window.location.hash = `#/l/${next}`;
   }, []);
 
+  /**
+   * Returning home pops the list off the history when the app pushed it, so
+   * repeated back gestures walk back instead of cycling. A list opened from a
+   * shared link has no home entry behind it: replace it rather than push one.
+   */
   const backHome = useCallback((removedSlug) => {
     if (removedSlug) { forget(removedSlug); }
     setSlug(null);
-    window.location.hash = "";
+    if (window.history.state && window.history.state.fromHome) {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
   }, [forget]);
 
   const createList = useCallback(async () => {
@@ -175,7 +204,7 @@ export default function App() {
         <Onboarding initialName={renaming ? me.name : ""} onDone={saveMe}
           onCancel={renaming ? () => setRenaming(false) : null} />
       ) : slug ? (
-        <ListScreen slug={slug} me={me} onBack={backHome} onTouch={remember} onGone={forget} />
+        <ListScreen key={slug} slug={slug} me={me} onBack={backHome} onTouch={remember} onGone={forget} />
       ) : (
         <Home me={me} recent={recent} onOpen={openList} onCreate={createList}
           onChangeName={() => setRenaming(true)} />
