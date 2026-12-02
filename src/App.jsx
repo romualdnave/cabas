@@ -5,6 +5,8 @@ import Misconfigured from "./components/Misconfigured";
 import ListScreen from "./components/ListScreen";
 import Profile from "./components/Profile";
 import ClaimDialog from "./components/ClaimDialog";
+import PatchNotes from "./components/PatchNotes";
+import { LATEST_RELEASE, isUnread } from "./changelog";
 import {
   Welcome, GuestName, UpdateOffer, SignUp, VerifyCode, SignIn, ForgotPassword,
 } from "./components/AuthScreens";
@@ -68,6 +70,7 @@ function newList(author) {
 const ROUTES = {
   "": "home",
   profile: "profile",
+  notes: "notes",
   name: "name",
   "sign-up": "signUp",
   "sign-in": "signIn",
@@ -108,11 +111,14 @@ export default function App() {
   const [claim, setClaim] = useState(null);
   const [claimBusy, setClaimBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [guestSeen, setGuestSeen] = useState(null); // last patch notes read, guests
   const accountRef = useRef(null);
   const signingOut = useRef(false);
   accountRef.current = account;
 
   const me = account ? { id: account.id, name: account.name, account: true } : guest;
+  const lastSeen = account ? account.lastSeenRelease : guestSeen;
+  const unreadNotes = !!me && isUnread(LATEST_RELEASE, lastSeen);
 
   /* navigation -------------------------------------------------------- */
   const navigate = useCallback((path, { replace = false } = {}) => {
@@ -269,6 +275,16 @@ export default function App() {
     } else if (guestMe) {
       if (autoClaim) { clearGuestData(); } else { await stashGuest(guestMe, []); }
     }
+    // A new account starts from what this device had read; a brand-new
+    // person has nothing new to read.
+    if (!acc.lastSeenRelease) {
+      // "0" matches no release, so a guest who never opened the notes still
+      // has them unread.
+      const seen = (await prefs.get("lastSeenRelease")) || (guestMe ? "0" : LATEST_RELEASE);
+      auth.update({ data: { lastSeenRelease: seen } })
+        .then((user) => setAccount(toAccount(user)))
+        .catch(() => {});
+    }
     await loadAccountLists();
   }, [loadAccountLists]);
 
@@ -295,6 +311,7 @@ export default function App() {
     if (missingConfig.length) { return; }
     (async () => {
       setOffered(!!(await prefs.get("accountOffered")));
+      setGuestSeen(await prefs.get("lastSeenRelease"));
       setPending(await prefs.get("pendingSignUp"));
       let session = null;
       try { session = await auth.session(); } catch { /* treated as signed out */ }
@@ -358,7 +375,10 @@ export default function App() {
     setNotice("");
     // Choosing "without an account" on the welcome screen answers the
     // question: the update offer is for people from before accounts existed.
+    // Likewise, a new guest has no patch notes to catch up on.
     markOffered();
+    prefs.set("lastSeenRelease", LATEST_RELEASE).catch(() => {});
+    setGuestSeen(LATEST_RELEASE);
     goBack();
   };
 
@@ -401,6 +421,23 @@ export default function App() {
       } catch { /* offline: that list keeps the old name */ }
     }));
   };
+
+  const markNotesRead = () => {
+    if (!isUnread(LATEST_RELEASE, lastSeen)) { return; }
+    if (account) {
+      setAccount({ ...account, lastSeenRelease: LATEST_RELEASE });
+      auth.update({ data: { lastSeenRelease: LATEST_RELEASE } }).catch(() => {});
+    } else {
+      prefs.set("lastSeenRelease", LATEST_RELEASE).catch(() => {});
+      setGuestSeen(LATEST_RELEASE);
+    }
+  };
+
+  // Opening the notes marks them read; the badge goes away.
+  useEffect(() => {
+    if (ready && me && route.name === "notes") { markNotesRead(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, route.name, !!me]);
 
   const signOut = async () => {
     signingOut.current = true;
@@ -499,9 +536,12 @@ export default function App() {
             onBack={(removedSlug) => { if (removedSlug) { forget(removedSlug); } goBack(); }}
             onTouch={remember} onGone={forget} />
         );
+      } else if (route.name === "notes") {
+        screen = <PatchNotes lastSeen={lastSeen} onBack={goBack} />;
       } else if (route.name === "profile") {
         screen = (
           <Profile me={me} account={account} onBack={goBack} onRename={rename}
+            unreadNotes={unreadNotes} onNotes={() => navigate("notes")}
             onSignUp={toSignUp} onSignIn={toSignIn} onSignOut={signOut}
             onAccountChange={(user) => user && setAccount(toAccount(user))} />
         );
@@ -514,7 +554,7 @@ export default function App() {
         );
       } else {
         screen = (
-          <Home me={me} recent={recent} hasAccount={!!account}
+          <Home me={me} recent={recent} hasAccount={!!account} unreadNotes={unreadNotes}
             onOpen={(slug) => navigate(`l/${slug}`)} onCreate={createList}
             onProfile={() => navigate("profile")} onSignUp={toSignUp} />
         );

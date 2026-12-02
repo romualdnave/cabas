@@ -7,12 +7,13 @@ import { translations } from "../i18n";
 import { auth } from "../storage";
 import { authMessage, isEmail, MIN_PASSWORD } from "../authErrors";
 import { initial } from "../helpers";
+import { LATEST_RELEASE } from "../changelog";
 
 /* ------------------------------------------------------------------ */
 /* Screen: profile, with or without an account                         */
 /* ------------------------------------------------------------------ */
 
-export default function Profile({ me, account, onBack, onRename, onSignUp, onSignIn, onSignOut, onAccountChange }) {
+export default function Profile({ me, account, unreadNotes, onNotes, onBack, onRename, onSignUp, onSignIn, onSignOut, onAccountChange }) {
   const t = translations.profile;
   const [sheet, setSheet] = useState(null); // name | email | password
   const [done, setDone] = useState("");
@@ -54,6 +55,17 @@ export default function Profile({ me, account, onBack, onRename, onSignUp, onSig
             <button className="cabas-link" onClick={() => setSheet("password")} aria-label={`${t.edit} ${t.password}`}>{t.edit}</button>
           </li>
         )}
+      </ul>
+
+      <ul className="cabas-card cabas-rows" style={{ marginTop: 16 }}>
+        <li>
+          <button className="cabas-menu-row" onClick={onNotes}>
+            <Icon name="flag" /> {translations.notes.row}
+            {unreadNotes && <span className="cabas-dot" aria-label={translations.notes.unread} />}
+            <span className="ver">{LATEST_RELEASE}</span>
+            <Icon name="chevron" size={18} />
+          </button>
+        </li>
       </ul>
 
       {account ? (

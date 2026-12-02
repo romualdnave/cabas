@@ -53,7 +53,7 @@ function describe(entry) {
   return t.left(entry.left, entry.total);
 }
 
-export default function Home({ me, recent, hasAccount, onOpen, onCreate, onProfile, onSignUp }) {
+export default function Home({ me, recent, hasAccount, unreadNotes, onOpen, onCreate, onProfile, onSignUp }) {
   const t = translations.home;
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -75,6 +75,7 @@ export default function Home({ me, recent, hasAccount, onOpen, onCreate, onProfi
       <Brand>
         <button className="cabas-me" onClick={onProfile} aria-label={t.profile(me.name)}>
           {initial(me.name)}
+          {unreadNotes && <span className="cabas-badge" aria-hidden="true" />}
         </button>
       </Brand>
 

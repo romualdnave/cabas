@@ -1,0 +1,79 @@
+import { translations } from "./i18n";
+
+/**
+ * Patch notes shown in the profile, newest first. Each release adds an entry
+ * here and bumps `version` in package.json to the same number.
+ *
+ * Unlike the rest of the interface, the notes carry both languages in one
+ * place: they are written once per release and read as a whole.
+ */
+const RELEASES = [
+  {
+    version: "2.1.0",
+    date: "2026-12-02",
+    fr: {
+      title: "Les comptes arrivent",
+      items: [
+        "Créez un compte pour retrouver vos listes sur tous vos appareils.",
+        "Les listes de ce téléphone peuvent être rattachées à votre compte.",
+        "Modifiez votre prénom, votre email et votre mot de passe depuis le profil.",
+        "L'accueil affiche désormais toutes vos listes.",
+        "La mention « pris par » est masquée pour le moment.",
+        "Une liste qu'aucun compte ne garde et qui n'a pas été modifiée depuis 90 jours est supprimée.",
+      ],
+    },
+    en: {
+      title: "Accounts are here",
+      items: [
+        "Create an account to find your lists on all your devices.",
+        "The lists on this phone can be attached to your account.",
+        "Change your first name, email and password from the profile.",
+        "The home screen now shows all your lists.",
+        "The \"taken by\" mention is hidden for now.",
+        "A list that no account holds and that has not changed for 90 days is deleted.",
+      ],
+    },
+  },
+  {
+    version: "2.0.0",
+    date: "2026-12-02",
+    fr: {
+      title: "Nouvelle interface",
+      items: [
+        "Une liste se crée en un geste.",
+        "Touchez un article pour le cocher, le crayon pour le modifier.",
+        "Réordonnez les rayons en les faisant glisser.",
+        "Les panneaux se ferment en les faisant glisser vers le bas.",
+        "Le geste de retour ramène bien à l'accueil.",
+      ],
+    },
+    en: {
+      title: "New interface",
+      items: [
+        "A list is created in one tap.",
+        "Tap an item to check it off, the pencil to edit it.",
+        "Reorder aisles by dragging them.",
+        "Sheets close when you swipe them down.",
+        "The back gesture now returns to the home screen.",
+      ],
+    },
+  },
+];
+
+export const LATEST_RELEASE = RELEASES[0].version;
+
+/** Releases in the interface language, newest first. */
+export const releases = () =>
+  RELEASES.map((release) => ({
+    version: release.version,
+    date: release.date,
+    ...(translations.htmlLang === "fr" ? release.fr : release.en),
+  }));
+
+/** Releases newer than the last one this person has read. */
+export function isUnread(version, lastSeen) {
+  if (!lastSeen) { return true; }
+  const index = RELEASES.findIndex((r) => r.version === lastSeen);
+  const own = RELEASES.findIndex((r) => r.version === version);
+  return index === -1 || own < index;
+}

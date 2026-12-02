@@ -592,6 +592,91 @@ body {
   margin-top: 2px;
 }
 
+/* --- patch notes ---------------------------------------------------- */
+.cabas-badge {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--pen);
+  border: 2.5px solid var(--paper);
+}
+
+.cabas .cabas-me {
+  position: relative;
+}
+
+.cabas-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--pen);
+  flex: none;
+}
+
+.cabas-release {
+  padding: 16px 16px 8px;
+  margin-bottom: 14px;
+}
+
+.cabas-release .hd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.cabas-release .ver {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.cabas-release .dt {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.cabas-release .new {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--pen);
+  background: var(--pen-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.cabas .cabas-release .ttl {
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0;
+  margin: 2px 0 8px;
+}
+
+.cabas-release ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 15px;
+  color: #3D3A34;
+}
+
+.cabas-release li {
+  margin-bottom: 8px;
+}
+
+.cabas-rows .cabas-menu-row .ver {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 14px;
+}
+
 /* --- home: account line ---------------------------------------------- */
 .cabas-hint-line {
   display: flex;
@@ -1561,4 +1646,10 @@ html.cabas-scroll-locked body {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* The empty home already draws a rule above its message. */
+.cabas-home-empty + .cabas-hint-line {
+  border-top: 0;
+  padding-top: 0;
 }

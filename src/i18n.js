@@ -280,6 +280,15 @@ const en = {
     passwordDone: "Password changed.",
   },
 
+  notes: {
+    title: "What's new",
+    blurb: "What changed in Cabas, release by release.",
+    back: "Profile",
+    newTag: "New",
+    row: "What's new",
+    unread: "unread",
+  },
+
   errors: {
     unreachableTitle: "Database unreachable.",
     unreachableBody:
@@ -571,6 +580,15 @@ const fr = {
     passwordTitle: "Modifier le mot de passe",
     newPassword: "Nouveau mot de passe",
     passwordDone: "Mot de passe modifié.",
+  },
+
+  notes: {
+    title: "Nouveautés",
+    blurb: "Ce qui a changé dans Cabas, version par version.",
+    back: "Profil",
+    newTag: "Nouveau",
+    row: "Nouveautés",
+    unread: "non lu",
   },
 
   errors: {
