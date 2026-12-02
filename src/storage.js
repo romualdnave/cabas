@@ -3,8 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 /**
  * Two clearly separate spaces:
  *
- *  - `prefs`  : local to the browser (first name, recently opened lists).
+ *  - `prefs`  : local to the browser (a guest's first name and list index).
  *               Never shared, never sent to Supabase.
+ *  - accounts : optional, through Supabase Auth (see below).
  *  - lists    : shared between the people who hold the slug. Everything goes
  *               through three SQL functions (see supabase/schema.sql); the
  *               table itself is not reachable with the anon key, which is
@@ -31,6 +32,89 @@ function client() {
   return supabase;
 }
 
+/* ---------- accounts --------------------------------------------------
+ *
+ * Accounts are optional. A guest keeps a random id and the index of their
+ * lists in localStorage, as before. A signed-in user's id is auth.uid(), and
+ * the index of their lists lives in the database (`memberships`), so it
+ * follows them from one device to another. Every confirmation goes through a
+ * 6-digit code typed in the app rather than a link, so it works whichever
+ * device the email is read on.
+ * ----------------------------------------------------------------------- */
+
+/** The bits of a Supabase user the app uses. */
+export function toAccount(user) {
+  if (!user) { return null; }
+  const meta = user.user_metadata || {};
+  return {
+    id: user.id,
+    name: meta.name || "",
+    email: user.email || "",
+    newEmail: user.new_email || "",
+    lastSeenRelease: meta.lastSeenRelease || null,
+  };
+}
+
+async function authCall(promise) {
+  const { data, error } = await promise;
+  if (error) { throw error; }
+  return data;
+}
+
+export const auth = {
+  async session() {
+    const { data } = await client().auth.getSession();
+    return data.session;
+  },
+  /** Calls back with (event, session) on every auth change; returns an unsubscribe. */
+  onChange(callback) {
+    const { data } = client().auth.onAuthStateChange((event, session) => callback(event, session));
+    return () => data.subscription.unsubscribe();
+  },
+  signUp(email, password, name, locale) {
+    return authCall(client().auth.signUp({ email, password, options: { data: { name, locale } } }));
+  },
+  /** type: "signup" | "recovery" | "email_change" */
+  verify(email, token, type) {
+    return authCall(client().auth.verifyOtp({ email, token, type }));
+  },
+  resendSignup(email) {
+    return authCall(client().auth.resend({ type: "signup", email }));
+  },
+  signIn(email, password) {
+    return authCall(client().auth.signInWithPassword({ email, password }));
+  },
+  sendRecovery(email) {
+    return authCall(client().auth.resetPasswordForEmail(email));
+  },
+  /** { email } starts an email change, { password } sets it, { data } merges metadata. */
+  async update(attributes) {
+    return (await authCall(client().auth.updateUser(attributes))).user;
+  },
+  /** This device only: other devices stay signed in. */
+  async signOut() {
+    await client().auth.signOut({ scope: "local" });
+  },
+};
+
+async function rpc(name, args) {
+  const { data, error } = await client().rpc(name, args);
+  if (error) { throw error; }
+  return data;
+}
+
+export const account = {
+  async lists() {
+    const docs = await rpc("my_lists");
+    return Array.isArray(docs) ? docs : [];
+  },
+  join: (slug) => rpc("join_list", { p_slug: slug }),
+  leave: (slug) => rpc("leave_list", { p_slug: slug }),
+  claim: (slugs, guestId, name) =>
+    rpc("claim_lists", { p_slugs: slugs, p_guest_id: guestId, p_name: name }),
+  rename: (name) => rpc("rename_me", { p_name: name }),
+};
+
 /* ---------- local preferences --------------------------------------- */
 
 export const prefs = {
@@ -41,6 +125,9 @@ export const prefs = {
     } catch {
       return null;
     }
+  },
+  remove(name) {
+    try { localStorage.removeItem(`cabas:${name}`); } catch { /* ignore */ }
   },
   async set(name, value) {
     try {

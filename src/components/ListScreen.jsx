@@ -8,7 +8,7 @@ import ItemSheet from "./ItemSheet";
 import AisleSheet from "./AisleSheet";
 import AisleChips from "./AisleChips";
 
-import { prefs, readList, deleteList, watchList, writeList } from "../storage";
+import { prefs, readList, deleteList, watchList, writeList, account } from "../storage";
 import { translations, formatDate, formatNames } from "../i18n";
 import { HUES, HUE_KEYS } from "../consts";
 import { uid } from "../helpers";
@@ -129,9 +129,11 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
       setList(next);
       setNewCategoryId(next.categories[0] ? next.categories[0].id : "");
       setStatus("ok");
+      // Signed in: opening a list adds it to the account's index.
+      if (me.account) { account.join(slug).catch(() => {}); }
     })();
     return () => { alive = false; };
-  }, [slug, me.id, me.name, onGone]);
+  }, [slug, me.id, me.name, me.account, onGone]);
 
   // Keeps the home screen summary (name, progress, members) current.
   useEffect(() => {
@@ -306,6 +308,7 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
     try {
       await writeList(next);
       if (channelRef.current) { channelRef.current.push(next); }
+      if (me.account) { await account.leave(slug); }
     } catch {
       /* offline: the local removal still goes through */
     }
@@ -502,7 +505,7 @@ export default function ListScreen({ slug, me, onBack, onTouch, onGone }) {
               </div>
               <ul className="cabas-card cabas-items">
                 {group.shown.map((item) => (
-                  <ItemRow key={item.id} item={item} me={me} locked={locked}
+                  <ItemRow key={item.id} item={item} locked={locked}
                     onToggle={() => toggle(item.id)} onEdit={() => setEditingId(item.id)} />
                 ))}
               </ul>

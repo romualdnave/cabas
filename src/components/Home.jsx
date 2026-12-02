@@ -53,7 +53,7 @@ function describe(entry) {
   return t.left(entry.left, entry.total);
 }
 
-export default function Home({ me, recent, onOpen, onCreate, onChangeName }) {
+export default function Home({ me, recent, hasAccount, onOpen, onCreate, onProfile, onSignUp }) {
   const t = translations.home;
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -73,7 +73,7 @@ export default function Home({ me, recent, onOpen, onCreate, onChangeName }) {
   return (
     <div className="cabas-wrap">
       <Brand>
-        <button className="cabas-me" onClick={onChangeName} aria-label={t.changeName(me.name)}>
+        <button className="cabas-me" onClick={onProfile} aria-label={t.profile(me.name)}>
           {initial(me.name)}
         </button>
       </Brand>
@@ -102,6 +102,16 @@ export default function Home({ me, recent, onOpen, onCreate, onChangeName }) {
           <p style={{ color: "var(--ink)", fontWeight: 600 }}>{t.emptyTitle}</p>
           <p>{t.emptyBody}</p>
         </div>
+      )}
+
+      {!hasAccount && (
+        <p className="cabas-hint-line">
+          <Icon name="cloud" />
+          <span>
+            {translations.offer.homeLine} ·{" "}
+            <button className="cabas-link" onClick={onSignUp}>{translations.offer.homeLink}</button>
+          </span>
+        </p>
       )}
 
       <div className="cabas-dock">

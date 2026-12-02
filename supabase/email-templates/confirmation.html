@@ -1,0 +1,11 @@
+{{ if eq (printf "%v" .Data.locale) "en" }}
+<h2>Your code</h2>
+<p>Type this code in Cabas to activate your account:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>It is valid for 1 hour. If you did not create a Cabas account, ignore this email.</p>
+{{ else }}
+<h2>Votre code</h2>
+<p>Saisissez ce code dans Cabas pour activer votre compte :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>Il est valable 1 heure. Si vous n'avez pas créé de compte Cabas, ignorez cet email.</p>
+{{ end }}
