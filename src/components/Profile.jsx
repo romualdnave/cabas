@@ -5,7 +5,7 @@ import Modal from "./Modal";
 import { Field, PasswordInput, CodeInput } from "./AuthScreens";
 import { translations } from "../i18n";
 import { auth } from "../storage";
-import { authMessage, isEmail, MIN_PASSWORD } from "../authErrors";
+import { authMessage, isEmail, MIN_PASSWORD, CODE_MIN } from "../authErrors";
 import { initial } from "../helpers";
 import { LATEST_RELEASE } from "../changelog";
 
@@ -234,7 +234,7 @@ function EmailSheet({ account, onChanged, onDone, onClose }) {
           </Field>
           {error && <p className="cabas-error" role="alert">{error}</p>}
           <button type="submit" className="cabas-btn cabas-btn-primary" style={{ marginTop: 20 }}
-            disabled={busy || (!okCurrent && codeCurrent.length !== 6) || (!okNew && codeNew.length !== 6)}>
+            disabled={busy || (!okCurrent && codeCurrent.length < CODE_MIN) || (!okNew && codeNew.length < CODE_MIN)}>
             {busy ? "…" : t.emailConfirm}
           </button>
         </form>

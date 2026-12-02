@@ -4,7 +4,7 @@ import Brand from "./Brand";
 import Icon from "./Icon";
 import { translations } from "../i18n";
 import { auth } from "../storage";
-import { authMessage, isEmail, MIN_PASSWORD } from "../authErrors";
+import { authMessage, isEmail, MIN_PASSWORD, CODE_MIN, CODE_MAX } from "../authErrors";
 
 /* ------------------------------------------------------------------ */
 /* Shared pieces                                                       */
@@ -50,8 +50,8 @@ export function PasswordInput({ id, value, onChange, autoComplete, placeholder, 
 export function CodeInput({ id, value, onChange, autoFocus }) {
   return (
     <input id={id} className="cabas-input cabas-code-input" value={value} autoFocus={autoFocus}
-      inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••"
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+      inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_MAX} placeholder="••••••"
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, CODE_MAX))} />
   );
 }
 
@@ -249,7 +249,7 @@ export function VerifyCode({ email, onBack, onVerified, onChangeEmail }) {
     <form onSubmit={submit}>
       <Screen onBack={onBack} centered icon="mail" title={t.verifyTitle} blurb={t.verifyBody(email)} actions={
         <>
-          <button type="submit" className="cabas-btn cabas-btn-primary" disabled={busy || code.length !== 6}>
+          <button type="submit" className="cabas-btn cabas-btn-primary" disabled={busy || code.length < CODE_MIN}>
             {busy ? "…" : t.verifySubmit}
           </button>
           <div className="cabas-row-links">
@@ -382,7 +382,7 @@ export function ForgotPassword({ initialEmail, onBack, onSignedIn }) {
       <Screen onBack={onBack} title={t.forgotTitle} blurb={t.forgotSent(sentTo)} actions={
         <>
           <button type="submit" className="cabas-btn cabas-btn-primary"
-            disabled={busy || code.length !== 6 || !password}>
+            disabled={busy || code.length < CODE_MIN || !password}>
             {busy ? "…" : t.forgotSubmit}
           </button>
           <button type="button" className="cabas-btn cabas-btn-text" onClick={() => send()} disabled={busy}>
