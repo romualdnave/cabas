@@ -17,6 +17,7 @@ const PATHS = {
   mail: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M3.5 6.5l8.5 6.5 8.5-6.5",
   cloud: "M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18Z",
   chevron: "M9 5l7 7-7 7",
+  check: "M5 12.5l4.5 4.5L19 7",
 };
 
 export default function Icon({ name, size = 20, strokeWidth = 1.8 }) {
