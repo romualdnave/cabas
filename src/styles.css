@@ -909,6 +909,12 @@ body {
 }
 
 /* --- overlays ------------------------------------------------------ */
+/* Set by Modal while an overlay is open: no rubber-band on the page behind. */
+html.cabas-scroll-locked,
+html.cabas-scroll-locked body {
+  overscroll-behavior: none;
+}
+
 .cabas-scrim {
   position: fixed;
   inset: 0;
