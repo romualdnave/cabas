@@ -9,6 +9,22 @@ import { translations } from "./i18n";
  */
 const RELEASES = [
   {
+    version: "2.3.2",
+    date: "2026-12-03",
+    fr: {
+      title: "Le champ en cours de saisie reste visible",
+      items: [
+        "Quand le clavier s'ouvre dans une fenêtre longue (ajouter un rayon, par exemple), la fenêtre défile jusqu'au champ où vous écrivez.",
+      ],
+    },
+    en: {
+      title: "The field you type in stays visible",
+      items: [
+        "When the keyboard opens in a long sheet (adding an aisle, for example), the sheet scrolls to the field you are typing in.",
+      ],
+    },
+  },
+  {
     version: "2.3.1",
     date: "2026-12-03",
     fr: {
