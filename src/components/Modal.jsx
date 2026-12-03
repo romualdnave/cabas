@@ -166,32 +166,69 @@ function useSwipeToDismiss(sheetRef, scrimRef, closeRef, enabled) {
  * for a field focused as the sheet opens). The scrim therefore follows the
  * visual viewport, the part of the screen actually visible: the sheet, at the
  * bottom of the scrim, then sits right above the keyboard.
+ *
+ * The sheet shrinks with it, and Safari never scrolls the sheet itself, so a
+ * field low in a long sheet (a new aisle) would stay out of sight: the sheet
+ * is scrolled to the focused field whenever it gains focus or the keyboard
+ * changes the space left.
  */
-function useFitVisualViewport(scrimRef) {
+const REVEAL_MARGIN = 16; // px between the field and the sheet's edge
+
+function useFitVisualViewport(scrimRef, panelRef) {
   useEffect(() => {
     const viewport = window.visualViewport;
     const scrim = scrimRef.current;
-    if (!viewport || !scrim) { return; }
+    const panel = panelRef.current;
+    if (!scrim || !panel) { return; }
+
+    let frame = 0;
+    const revealFocus = () => {
+      cancelAnimationFrame(frame);
+      // After layout has caught up with the new scrim size.
+      frame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (!field || !field.matches("input, textarea, select")) { return; }
+        // Fields of a nested overlay belong to that overlay.
+        if (field.closest("[role=dialog]") !== panel) { return; }
+        const box = panel.getBoundingClientRect();
+        const rect = field.getBoundingClientRect();
+        if (rect.bottom > box.bottom - REVEAL_MARGIN) {
+          panel.scrollTop += rect.bottom - box.bottom + REVEAL_MARGIN;
+        } else if (rect.top < box.top + REVEAL_MARGIN) {
+          panel.scrollTop -= box.top + REVEAL_MARGIN - rect.top;
+        }
+      });
+    };
+
     const fit = () => {
       // Pinch zoom also shrinks the visual viewport: leave the scrim alone then.
       if (viewport.scale > 1.01) {
         Object.assign(scrim.style, { top: "", height: "", bottom: "" });
-        return;
+      } else {
+        Object.assign(scrim.style, {
+          top: `${viewport.offsetTop}px`,
+          height: `${viewport.height}px`,
+          bottom: "auto",
+        });
       }
-      Object.assign(scrim.style, {
-        top: `${viewport.offsetTop}px`,
-        height: `${viewport.height}px`,
-        bottom: "auto",
-      });
+      revealFocus();
     };
-    fit();
-    viewport.addEventListener("resize", fit);
-    viewport.addEventListener("scroll", fit);
+
+    panel.addEventListener("focusin", revealFocus);
+    if (viewport) {
+      fit();
+      viewport.addEventListener("resize", fit);
+      viewport.addEventListener("scroll", fit);
+    }
     return () => {
-      viewport.removeEventListener("resize", fit);
-      viewport.removeEventListener("scroll", fit);
+      cancelAnimationFrame(frame);
+      panel.removeEventListener("focusin", revealFocus);
+      if (viewport) {
+        viewport.removeEventListener("resize", fit);
+        viewport.removeEventListener("scroll", fit);
+      }
     };
-  }, [scrimRef]);
+  }, [scrimRef, panelRef]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,7 +262,7 @@ export default function Modal({ title, children, onClose, variant = "sheet" }) {
     };
   }, []);
 
-  useFitVisualViewport(scrimRef);
+  useFitVisualViewport(scrimRef, panelRef);
   useSwipeToDismiss(panelRef, scrimRef, closeRef, variant === "sheet");
 
   return (
