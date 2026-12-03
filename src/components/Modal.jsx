@@ -156,6 +156,45 @@ function useSwipeToDismiss(sheetRef, scrimRef, closeRef, enabled) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Keep clear of the on-screen keyboard                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * iOS Safari does not shrink the area fixed elements are laid out in when the
+ * keyboard opens, so a sheet anchored to the bottom ends up behind it, and
+ * Safari only pans the page to the focused field when it feels like it (not
+ * for a field focused as the sheet opens). The scrim therefore follows the
+ * visual viewport, the part of the screen actually visible: the sheet, at the
+ * bottom of the scrim, then sits right above the keyboard.
+ */
+function useFitVisualViewport(scrimRef) {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const scrim = scrimRef.current;
+    if (!viewport || !scrim) { return; }
+    const fit = () => {
+      // Pinch zoom also shrinks the visual viewport: leave the scrim alone then.
+      if (viewport.scale > 1.01) {
+        Object.assign(scrim.style, { top: "", height: "", bottom: "" });
+        return;
+      }
+      Object.assign(scrim.style, {
+        top: `${viewport.offsetTop}px`,
+        height: `${viewport.height}px`,
+        bottom: "auto",
+      });
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [scrimRef]);
+}
+
+/* ------------------------------------------------------------------ */
 /* Overlay                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -186,6 +225,7 @@ export default function Modal({ title, children, onClose, variant = "sheet" }) {
     };
   }, []);
 
+  useFitVisualViewport(scrimRef);
   useSwipeToDismiss(panelRef, scrimRef, closeRef, variant === "sheet");
 
   return (

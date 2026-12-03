@@ -1384,7 +1384,8 @@ html.cabas-scroll-locked body {
 .cabas-dialog {
   background: var(--card);
   width: 100%;
-  max-height: 90dvh;
+  /* 100% is the scrim, which shrinks to the space above the keyboard. */
+  max-height: min(90dvh, 100% - 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

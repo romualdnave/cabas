@@ -9,6 +9,22 @@ import { translations } from "./i18n";
  */
 const RELEASES = [
   {
+    version: "2.3.1",
+    date: "2026-12-03",
+    fr: {
+      title: "Le clavier ne cache plus les fenêtres",
+      items: [
+        "Une fenêtre qui s'ouvre avec le clavier (rejoindre une liste, nouveau rayon, profil…) s'affiche désormais juste au-dessus du clavier au lieu d'être cachée dessous.",
+      ],
+    },
+    en: {
+      title: "The keyboard no longer hides sheets",
+      items: [
+        "A sheet that opens with the keyboard (joining a list, new aisle, profile…) now sits right above the keyboard instead of being hidden behind it.",
+      ],
+    },
+  },
+  {
     version: "2.3.0",
     date: "2026-12-03",
     fr: {
