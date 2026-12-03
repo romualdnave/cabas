@@ -19,7 +19,7 @@ React and Vite on one side, Supabase on the other. No server to maintain.
 - When the last item is checked, the person who just checked it is asked whether the
   list is done. Decline and nothing changes, so editing continues. A list can also be
   finished by hand from its menu. Once finished the list is locked, then its slug and
-  all of its data are destroyed 7 days later.
+  all of its data are destroyed 48 hours later.
 - No notion of an owner. Anyone who has joined a list has exactly the same rights,
   including finishing it, leaving it or deleting it.
 - The home screen shows every list with its progress.
@@ -85,7 +85,7 @@ Synchronisation runs on Realtime *broadcast*: after each write, the device broad
 the document on the `list:{slug}` channel and the other receives it within a second.
 A re-read every 20 seconds, plus one when the tab regains focus, covers a lost message.
 
-The 7 day purge is a daily `cron.schedule`. `get_list` hides expired lists anyway, so
+The 48 hour purge is a daily `cron.schedule`. `get_list` hides expired lists anyway, so
 the promise made to the user holds even if the cleanup falls behind.
 
 ### Accounts

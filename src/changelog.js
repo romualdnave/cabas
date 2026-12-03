@@ -9,6 +9,24 @@ import { translations } from "./i18n";
  */
 const RELEASES = [
   {
+    version: "2.3.0",
+    date: "2026-12-03",
+    fr: {
+      title: "Listes terminées effacées plus tôt",
+      items: [
+        "Une liste terminée est désormais effacée 48 heures après, au lieu de 7 jours.",
+        "Les listes déjà terminées gardent la date d'effacement annoncée.",
+      ],
+    },
+    en: {
+      title: "Finished lists erased sooner",
+      items: [
+        "A finished list is now erased 48 hours later, instead of 7 days.",
+        "Lists already finished keep the erase date they were given.",
+      ],
+    },
+  },
+  {
     version: "2.2.0",
     date: "2026-12-03",
     fr: {

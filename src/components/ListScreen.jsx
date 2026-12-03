@@ -13,7 +13,7 @@ import { translations, formatDate, formatNames } from "../i18n";
 import { HUES, HUE_KEYS } from "../consts";
 import { uid } from "../helpers";
 
-const PURGE_DELAY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const PURGE_DELAY_MS = 48 * 60 * 60 * 1000; // 48 hours
 
 // Realtime does the real work; this refresh is only a safety net in case a
 // broadcast message is lost.
