@@ -9,6 +9,26 @@ import { translations } from "./i18n";
  */
 const RELEASES = [
   {
+    version: "2.2.0",
+    date: "2026-12-03",
+    fr: {
+      title: "Nouveau logo",
+      items: [
+        "Cabas a un nouveau logo : un cabas coché.",
+        "Il remplace l'ancien sur l'écran d'accueil du téléphone, dans l'onglet du navigateur et dans l'en-tête de l'app.",
+        "Un lien de liste partagé dans Messages ou WhatsApp affiche désormais un aperçu avec le logo.",
+      ],
+    },
+    en: {
+      title: "New logo",
+      items: [
+        "Cabas has a new logo: a ticked shopping bag.",
+        "It replaces the old one on the phone's home screen, in the browser tab and in the app header.",
+        "A list link shared in Messages or WhatsApp now shows a preview with the logo.",
+      ],
+    },
+  },
+  {
     version: "2.1.0",
     date: "2026-12-02",
     fr: {

@@ -286,18 +286,27 @@ body {
   min-height: 52px;
 }
 
+/* At 30.5px, "Cabas" measures 22px from the top of the "b" to the foot of
+   the "C": the height of the logo's ink. With line-height 1 the text's ink
+   sits 0.7px above the logo's, hence the nudge. */
 .cabas-wordmark {
   display: flex;
   align-items: center;
   gap: 8px;
   font-family: var(--display);
   font-weight: 800;
-  font-size: 19px;
+  font-size: 30.5px;
+  line-height: 1;
   letter-spacing: -0.02em;
 }
 
 .cabas-wordmark svg {
+  flex: none;
   color: var(--pen);
+}
+
+.cabas-wordmark span {
+  transform: translateY(0.022em);
 }
 
 .cabas .cabas-me {
